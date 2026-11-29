@@ -7,6 +7,16 @@ Each release is tagged `review-walkthrough-v<version>` and published on the [Rel
 
 ---
 
+## [4.4.0] - 2026-11-29
+
+### Added
+- **Sticky `Inline Diff` Header & Direct Header Collapse (`walkthrough-template.html`):** Switched `.df-body` from `overflow: hidden` to `overflow-x: clip` so `.df-bar` sticks cleanly at `top: var(--sl-h)` directly beneath `.sl-h` (with `--sl-h` synced from `.sl-h.offsetHeight` on build, section toggle, diff open, layout switch, and window resize). Turned the left side of `.df-bar` into a `<button type="button" class="df-col">` that collapses the diff from any scroll position, restores scroll back below `.sl-h` if the anchor row scrolled out above `.sl-h`, and returns focus to the triggering toggle.
+- **Auto-Unified Layout for Single-Sided (`added` / `deleted`) Files:** Files with resolved status `added` or `deleted` now automatically render in `Unified` layout even when `localStorage["rw-diff-view"] === "split"` and `html.dv-split` are active (without mutating `rw-diff-view`, so `modified`/`renamed` files stay in `Split` and single-sided diffs use the wide desktop container). `.df-bar` displays an `Added`/`Deleted` badge, keeps `Unified` pressed, and disables `Split` with a localized explanation tooltip.
+
+### Changed
+- **Icon-Only `Inline Diff` Toggle Inside `.ref-pill` (`walkthrough-template.html`):** Integrated `.df-tog` directly inside every `Files` and `Heads Up` `.ref-pill` as a compact icon-only button beside `.cp-btn`, highlighting the whole `.ref-pill` (`.ref-pill.open`) while its diff is open and preserving toggle state across editor switches (`updLinks()`).
+- **Template Size Budget & Docs (`SKILL.md`, `references/html-walkthrough.md`, `README.md`, `AGENTS.md`):** Raised the static template ceiling to `< 46 KB` (with `@media print` hiding `.df-col`), added `collapseDiff` and `singleSideTip` localization keys, and documented the `4.4.0` UX updates.
+
 ## [4.3.0] - 2026-11-29
 
 ### Added

@@ -45,9 +45,9 @@ function makeEl(tag) {
     },
     dataset: {},
     style: { setProperty(k, v) { this[k] = String(v); } },
-    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); },
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k === 'disabled') this.disabled = true; },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
-    removeAttribute(k) { delete this.attrs[k]; },
+    removeAttribute(k) { delete this.attrs[k]; if (k === 'disabled') this.disabled = false; },
     append(...nodes) {
       for (const n of nodes) {
         if (n == null || n === false) continue;
@@ -2101,6 +2101,176 @@ console.log('ICON_PILL_OK');
             f"Node icon-only pill check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("ICON_PILL_OK", res.stdout)
+
+    def test_auto_unified_for_single_sided_diffs_in_node(self):
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"] = [
+            {
+                "path": "src/auth/token.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "role": "Token service",
+                "summary": "Updates token check.",
+            },
+            {
+                "path": "src/auth/fresh.ts",
+                "startLine": 1,
+                "endLine": 4,
+                "status": "added",
+                "role": "New helper",
+                "summary": "Adds helper.",
+            },
+            {
+                "path": "src/auth/legacy.ts",
+                "startLine": 1,
+                "endLine": 4,
+                "status": "deleted",
+                "role": "Old helper",
+                "summary": "Removes helper.",
+            },
+        ]
+        payload["diffs"] = {
+            "src/auth/token.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -1,2 +1,2 @@",
+                        "lines": [{"t": "-", "c": "const a = 1;"}, {"t": "+", "c": "const a = 2;"}],
+                    }
+                ],
+            },
+            "src/auth/fresh.ts": {
+                "status": "added",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 0,
+                        "oldCount": 0,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -0,0 +1,2 @@",
+                        "lines": [{"t": "+", "c": "export const fresh = 1;"}],
+                    }
+                ],
+            },
+            "src/auth/legacy.ts": {
+                "status": "deleted",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 0,
+                        "newCount": 0,
+                        "header": "@@ -1,2 +0,0 @@",
+                        "lines": [{"t": "-", "c": "export const old = 1;"}],
+                    }
+                ],
+            },
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+storage.set('rw-diff-view', 'split');
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+// 1. Global Split preference is active on html
+if (!sandbox.document.documentElement.classList.contains('dv-split')) {{
+  throw new Error('Expected dv-split active on documentElement');
+}}
+
+const files = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li');
+// Open modified, added, and deleted files while Split is active
+files.forEach(li => li.querySelector('.df-tog').onclick());
+
+const modBody = files[0].querySelector('.df-body');
+const addBody = files[1].querySelector('.df-body');
+const delBody = files[2].querySelector('.df-body');
+
+// 2. Modified file uses Split (.df-spl) with enabled Split button pressed
+if (!modBody.querySelector('.df-spl') || modBody.querySelector('.df-scroll')) {{
+  throw new Error('Modified file should render Split view when Split is active');
+}}
+const modBtns = modBody.querySelector('.df-bar').querySelectorAll('.dv-btn');
+if (modBtns[1].disabled || modBtns[1].getAttribute('aria-pressed') !== 'true') {{
+  throw new Error('Modified file Split button must be enabled and pressed');
+}}
+
+// 3. Added and deleted files force Unified (.df-scroll), keep rw-diff-view='split' & dv-split, disable Split with tooltip, and show badge
+for (const [label, body, expectedBadge] of [['added', addBody, 'Added'], ['deleted', delBody, 'Deleted']]) {{
+  if (body.querySelector('.df-spl') || !body.querySelector('.df-scroll')) {{
+    throw new Error(label + ' file must force Unified (.df-scroll) even when Split is active');
+  }}
+  const bar = body.querySelector('.df-bar');
+  const badge = bar.querySelector('.df-badge');
+  if (!badge || badge.textContent !== expectedBadge) {{
+    throw new Error(label + ' file missing ' + expectedBadge + ' badge in .df-bar');
+  }}
+  const btns = bar.querySelectorAll('.dv-btn');
+  if (btns[0].getAttribute('aria-pressed') !== 'true' || !btns[1].disabled || btns[1].getAttribute('aria-disabled') !== 'true' || btns[1].getAttribute('aria-pressed') !== 'false') {{
+    throw new Error(label + ' file must keep Unified pressed and Split disabled');
+  }}
+  if (!btns[1].getAttribute('title')) {{
+    throw new Error(label + ' disabled Split button must carry localized explanation tooltip');
+  }}
+  btns[0].onclick();
+  btns[1].onclick();
+}}
+if (storage.get('rw-diff-view') !== 'split' || !sandbox.document.documentElement.classList.contains('dv-split')) {{
+  throw new Error('Auto-Unified for single-sided files must not mutate rw-diff-view or dv-split');
+}}
+
+// 4. Switching global layout to Unified and back to Split preserves single-sided Unified + disabled Split
+const hdrBtns = appEl.querySelector('.hdr').querySelectorAll('.dv-btn');
+hdrBtns[0].onclick();
+if (modBody.querySelector('.df-spl') || storage.get('rw-diff-view') !== 'unified') {{
+  throw new Error('Expected global switch to Unified to switch modified file');
+}}
+hdrBtns[1].onclick();
+if (!modBody.querySelector('.df-spl') || addBody.querySelector('.df-spl') || delBody.querySelector('.df-spl')) {{
+  throw new Error('Expected switching back to Split to restore Split only on modified file');
+}}
+const addBtnsAfter = addBody.querySelector('.df-bar').querySelectorAll('.dv-btn');
+if (addBtnsAfter[0].getAttribute('aria-pressed') !== 'true' || addBtnsAfter[1].getAttribute('aria-pressed') !== 'false' || !addBtnsAfter[1].disabled) {{
+  throw new Error('Expected added file buttons to stay Unified-pressed and Split-disabled after global Split switch');
+}}
+
+// 5. Persian localization for badge and disabled Split tooltip
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+const faAddLi = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[1];
+faAddLi.querySelector('.df-tog').onclick();
+const faBar = faAddLi.querySelector('.df-body').querySelector('.df-bar');
+const faBadge = faBar.querySelector('.df-badge');
+const faSplitBtn = faBar.querySelectorAll('.dv-btn')[1];
+if (!faBadge || faBadge.textContent !== 'اضافه‌شده') {{
+  throw new Error('Expected Persian Added badge in .df-bar');
+}}
+if (!faSplitBtn.disabled || !String(faSplitBtn.getAttribute('title') || '').includes('یکپارچه')) {{
+  throw new Error('Expected Persian explanation tooltip on disabled Split button');
+}}
+
+console.log('AUTO_UNIFIED_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node auto-unified check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("AUTO_UNIFIED_OK", res.stdout)
 
 
 if __name__ == "__main__":

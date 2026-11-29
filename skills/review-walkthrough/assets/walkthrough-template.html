@@ -45,6 +45,7 @@ code{font:.9em var(--mono);background:var(--code-bg);padding:.1em .35em;border-r
 .seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .seg button{font:600 13px var(--font);background:none;border:0;color:var(--text-muted);padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center}
 .seg button[aria-pressed=true]{background:var(--code-bg);color:var(--text)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
 .ed-sel{font:13px var(--font);background:var(--code-bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 8px;cursor:pointer}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:6px;padding:5px 8px;background:var(--code-bg);color:var(--text-muted);text-decoration:none;cursor:pointer;line-height:1}
 .icon-btn:hover{color:var(--text)}
@@ -103,6 +104,7 @@ html[dir=rtl] .sl-tog[aria-expanded=false] svg{transform:rotate(90deg)}
 .df-col:hover{color:var(--accent)}
 .df-col svg{color:var(--text-muted);flex:none}
 .df-col bdi{min-width:0;overflow-wrap:anywhere}
+.df-badge{font:600 11px/1.2 var(--font);padding:1px 6px;border-radius:999px;border:1px solid currentColor;flex:none}
 .df-btn{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font:600 12px/1.4 var(--font);color:var(--accent);cursor:pointer}
 .df-btn:hover{border-color:var(--accent)}
 .df-scroll{overflow-x:auto;direction:ltr;unicode-bidi:isolate;background:var(--surface);border-radius:0 0 5px 5px}
@@ -147,8 +149,8 @@ const EDITORS=['vscode','cursor','windsurf','zed','android-studio','goland','ide
 const VALID_ED=['vscode','vscode-insiders','cursor','windsurf','vscodium','zed','idea','goland','android-studio','studio','webstorm','pycharm','copy'];
 const ED_LABELS={vscode:'VS Code','vscode-insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',zed:'Zed','android-studio':'Android Studio',goland:'GoLand',webstorm:'WebStorm',pycharm:'PyCharm',idea:'JetBrains',copy:'Copy Only'};
 const I={
-en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Files',skim:'Skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',browser:'Open in browser',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split',collapseDiff:'Collapse diff'},
-fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌ها',skim:'بررسی گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',browser:'باز کردن در مرورگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم',collapseDiff:'بستن تغییرات'}
+en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Files',skim:'Skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',browser:'Open in browser',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split',collapseDiff:'Collapse diff',singleSideTip:'Single-sided diff — added or deleted files always use Unified'},
+fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌ها',skim:'بررسی گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',browser:'باز کردن در مرورگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم',collapseDiff:'بستن تغییرات',singleSideTip:'تغییرات یک‌طرفه — فایل‌های اضافه‌شده یا حذف‌شده همیشه یکپارچه نمایش داده می‌شوند'}
 };
 
 const P={open:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',sys:'M4 5h16v10H4zM9 19h6M12 15v4',sun:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 13A8 8 0 0 1 11 4a8 8 0 1 0 9 9z',copy:'M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2zM4 8H2v12a2 2 0 0 0 2 2h12v-2H4V8z',chev:'M6 9l6 6 6-6',diff:'M16 18l6-6-6-6M8 6l-6 6 6 6'};
@@ -159,14 +161,14 @@ const root=document.documentElement,app=document.getElementById('app');
 let D,L='en',R=false,S=I.en,CB={},curEd='vscode',dView='unified';
 const dfReg=new Map(),slSyncs=[];
 const syncAllH=()=>slSyncs.forEach(fn=>fn());
-const diffViewSeg=()=>h('div',{class:'seg',role:'group','aria-label':S.diffView},[['unified',S.unified],['split',S.splitView]].map(([v,l])=>h('button',{class:'dv-btn',type:'button','data-dv':v,'aria-pressed':String(dView===v),text:l,onclick:()=>setDiffView(v)})));
+const diffViewSeg=ss=>h('div',{class:'seg',role:'group','aria-label':S.diffView},[['unified',S.unified],['split',S.splitView]].map(([v,l])=>{const dis=!!(ss&&v==='split');return h('button',{class:'dv-btn',type:'button','data-dv':v,'data-ss':ss?'1':null,'aria-pressed':String(ss?v==='unified':dView===v),disabled:dis,'aria-disabled':dis?'true':null,title:dis?S.singleSideTip:null,text:l,onclick:()=>{if(!ss)setDiffView(v)}})}));
 function setDiffView(v){
 dView=v==='split'?'split':'unified';
 try{localStorage.setItem('rw-diff-view',dView)}catch(e){}
 root.classList.toggle('dv-split',dView==='split');
 syncAllH();
 dfReg.forEach(({r,showAll,onClose},b)=>renderDiff(b,r,showAll,onClose));
-document.querySelectorAll('.dv-btn').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-dv')===dView)));
+document.querySelectorAll('.dv-btn').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-dv')===(b.getAttribute('data-ss')?'unified':dView))));
 }
 const setLang=l=>{L=typeof l==='string'&&l?l:'en';const b=L.split('-')[0].toLowerCase();R=/^(fa|ar|he|ur|ps|ku|yi|dv)$/.test(b);root.lang=L;root.dir=R?'rtl':'ltr';S=Object.assign({},I.en,I[b]||{})};
 const f=n=>L.toLowerCase().startsWith('fa')?n.toLocaleString('fa-IR',{useGrouping:false}):String(n);
@@ -312,13 +314,13 @@ if(ent.binary)return msg(S.binDiff);
 if(ent.truncated)return msg(S.tooLarge);
 const hks=ent.hunks||[];
 if(!hks.length)return msg((ent.renamedFrom?S.renamedFrom+' '+ent.renamedFrom+' · ':'')+S.noChanges);
-const isDel=(ent.status||r.status)==='deleted',scoped=hks.filter(hk=>hunkHits(hk,r,isDel)),list=showAll?hks:scoped,hasOut=scoped.length<hks.length;
+const st=ent.status||r.status,isDel=st==='deleted',singleSide=st==='added'||isDel,scoped=hks.filter(hk=>hunkHits(hk,r,isDel)),list=showAll?hks:scoped,hasOut=scoped.length<hks.length;
 if(!showAll&&!scoped.length)return msg(S.noRangeDiff,h('button',{class:'df-btn',type:'button',text:S.showFileDiff,onclick:()=>renderDiff(body,r,true,onClose)}));
 const lbl=ent.renamedFrom?[S.renamedFrom+': ',h('bdi',{dir:'ltr',text:ent.renamedFrom})]:h('bdi',{dir:'ltr',text:showAll?r.path:loc(r)});
-const colB=h('button',{class:'df-col',type:'button','aria-expanded':'true',title:S.collapseDiff,'aria-label':S.collapseDiff+': '+(ent.renamedFrom||(showAll?r.path:loc(r))),onclick:()=>onClose&&onClose(true)},icon('chev'),lbl);
-const bar=h('div',{class:'df-bar'},colB,h('span',{class:'actions'},hasOut?h('button',{class:'df-btn',type:'button',text:showAll?S.scopedDiff:S.fullDiff,onclick:()=>renderDiff(body,r,!showAll,onClose)}):null,diffViewSeg()));
+const colB=h('button',{class:'df-col',type:'button','aria-expanded':'true',title:S.collapseDiff,'aria-label':S.collapseDiff+': '+(ent.renamedFrom||(showAll?r.path:loc(r))),onclick:()=>onClose&&onClose(true)},icon('chev'),lbl,singleSide?h('span',{class:'df-badge '+(isDel?'del':'add'),text:isDel?S.deleted:S.added}):null);
+const bar=h('div',{class:'df-bar'},colB,h('span',{class:'actions'},hasOut?h('button',{class:'df-btn',type:'button',text:showAll?S.scopedDiff:S.fullDiff,onclick:()=>renderDiff(body,r,!showAll,onClose)}):null,diffViewSeg(singleSide)));
 const lg=langOf(r.path);
-const isSp=dView==='split',oR=[],nR=[],uR=[],ln=t=>h('span',{class:'df-ln',text:t}),sg=t=>h('span',{class:'df-sg',text:t||'\u00a0'}),rw=(c,...k)=>h('div',{class:'df-r '+c},k),cd=(x,hl,hc)=>h('span',{class:'df-cd'},x==='\u00a0'?x:renderCode(x,lg,hl,hc));
+const isSp=dView==='split'&&!singleSide,oR=[],nR=[],uR=[],ln=t=>h('span',{class:'df-ln',text:t}),sg=t=>h('span',{class:'df-sg',text:t||'\u00a0'}),rw=(c,...k)=>h('div',{class:'df-r '+c},k),cd=(x,hl,hc)=>h('span',{class:'df-cd'},x==='\u00a0'?x:renderCode(x,lg,hl,hc));
 const mk=(c,ol,nl,g,x,hl,hc)=>isSp?rw(c,ln(ol!==''?ol:nl),sg(g),cd(x,hl,hc)):rw(c,ln(ol),ln(nl),sg(g),cd(x,hl,hc));
 list.forEach(hk=>{
 if(isSp){oR.push(rw('hk',ln('...'),sg('@@'),h('span',{class:'df-cd',text:hk.header})));nR.push(rw('hk',ln('\u00a0'),sg('\u00a0'),h('span',{class:'df-cd',text:'\u00a0'})))}else uR.push(rw('hk',ln('...'),ln('...'),sg('@@'),h('span',{class:'df-cd',text:hk.header})));

@@ -1152,6 +1152,176 @@ console.log('INLINE_DIFF_SLICE_OK');
         )
         self.assertIn("INLINE_DIFF_SLICE_OK", res.stdout)
 
+    def test_inline_diff_heads_up_refs_runtime_in_node(self):
+        html = TEMPLATE_PATH.read_text(encoding="utf-8")
+        script = extract_main_script(html)
+        payload = valid_v3_payload()
+        payload["slices"][0]["headsUp"] = [
+            {
+                "title": "Multi-ref race condition",
+                "refs": [
+                    {"path": "src/auth.ts", "startLine": 12, "endLine": 16},
+                    {"path": "src/context.ts", "startLine": 1, "endLine": 4},
+                ],
+                "body": "Check both the lock acquisition and caller expectations.",
+            }
+        ]
+        payload["crossCutting"] = {
+            "headsUp": [
+                {
+                    "title": "Shared deleted helper",
+                    "refs": [
+                        {"path": "src/legacy.ts", "startLine": 1, "endLine": 3, "status": "deleted"}
+                    ],
+                    "body": "Confirm no dynamic imports still reference the deleted helper.",
+                }
+            ]
+        }
+        payload["diffs"] = {
+            "src/auth.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 10,
+                        "oldCount": 4,
+                        "newStart": 10,
+                        "newCount": 6,
+                        "header": "@@ -10,4 +10,6 @@",
+                        "lines": [
+                            {"t": " ", "c": "async function refresh() {"},
+                            {"t": "+", "c": "  if (busy) return;"},
+                            {"t": " ", "c": "}"},
+                        ],
+                    }
+                ],
+            },
+            "src/context.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 40,
+                        "oldCount": 2,
+                        "newStart": 40,
+                        "newCount": 3,
+                        "header": "@@ -40,2 +40,3 @@",
+                        "lines": [{"t": "+", "c": "export const ctx = true;"}],
+                    }
+                ],
+            },
+            "src/legacy.ts": {
+                "status": "deleted",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 0,
+                        "newCount": 0,
+                        "header": "@@ -1,2 +0,0 @@",
+                        "lines": [
+                            {"t": "-", "c": "export const legacy = 1;"},
+                            {"t": "-", "c": "export const gone = 2;"},
+                        ],
+                    }
+                ],
+            },
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+
+const rawScript = {json.dumps(script)};
+vm.runInNewContext(rawScript, sandbox);
+
+// 1. Slice Heads Up has 2 ref pills, each with a collapsed .df-tog, and 1 shared hidden .df-body
+const sliceHu = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0];
+const huTogs = sliceHu.querySelector('.ref-row').querySelectorAll('.df-tog');
+if (huTogs.length !== 2) throw new Error('Expected 2 Heads Up ref diff toggles, got ' + huTogs.length);
+if (huTogs.some(b => b.getAttribute('aria-expanded') !== 'false')) {{
+  throw new Error('Expected Heads Up diff toggles collapsed by default');
+}}
+const huBodies = sliceHu.querySelectorAll('.df-body');
+if (huBodies.length !== 1 || !huBodies[0].hidden || huBodies[0].children.length !== 0) {{
+  throw new Error('Expected one lazy hidden .df-body beneath .ref-row');
+}}
+
+// 2. Opening ref 0 shows src/auth.ts hunk; clicking ref 1 switches cleanly to empty-range notice without duplicating panels
+huTogs[0].onclick();
+if (huTogs[0].getAttribute('aria-expanded') !== 'true' || huTogs[1].getAttribute('aria-expanded') !== 'false' || huBodies[0].hidden) {{
+  throw new Error('Ref 0 toggle did not open panel cleanly');
+}}
+if (!textDump(huBodies[0]).includes('if (busy) return;')) {{
+  throw new Error('Ref 0 panel missing src/auth.ts hunk');
+}}
+huTogs[1].onclick();
+if (huBodies.length !== 1 || sliceHu.querySelectorAll('.df-body').length !== 1) {{
+  throw new Error('Switching Heads Up refs must not duplicate .df-body panels');
+}}
+if (huTogs[0].getAttribute('aria-expanded') !== 'false' || huTogs[1].getAttribute('aria-expanded') !== 'true' || huBodies[0].hidden) {{
+  throw new Error('Ref 1 toggle did not switch active ref cleanly');
+}}
+if (!textDump(huBodies[0]).includes('No changed lines in this range')) {{
+  throw new Error('Ref 1 empty-overlap context ref missing notice');
+}}
+// Switch back to ref 0 so ref 1 (.df-ide) is cached off-DOM, change editor to zed, then switch back to ref 1
+huTogs[0].onclick();
+const edSel = appEl.querySelector('.ed-sel');
+edSel.value = 'zed';
+edSel.onchange();
+huTogs[1].onclick();
+const r1Ide = huBodies[0].querySelector('.df-ide');
+if (!r1Ide || !String(r1Ide.getAttribute('href') || '').startsWith('zed://')) {{
+  throw new Error('Cached Heads Up ref did not refresh .df-ide link on editor change');
+}}
+huBodies[0].querySelector('.df-btn').onclick();
+if (!textDump(huBodies[0]).includes('export const ctx = true;')) {{
+  throw new Error('Show file diff in Heads Up did not render full file diff');
+}}
+
+// 3. Clicking active ref 1 again collapses the panel
+huTogs[1].onclick();
+if (huTogs[1].getAttribute('aria-expanded') !== 'false' || !huBodies[0].hidden) {{
+  throw new Error('Clicking active Heads Up ref toggle did not collapse panel');
+}}
+
+// 4. Cross-Cutting Heads Up ref pill also has a collapsed toggle and opens deleted diff
+const ccHu = appEl.querySelector('.cc').querySelectorAll('.hu-item')[0];
+const ccTog = ccHu.querySelector('.ref-row').querySelector('.df-tog');
+if (!ccTog || ccTog.getAttribute('aria-expanded') !== 'false') {{
+  throw new Error('Expected Cross-Cutting Heads Up ref toggle collapsed by default');
+}}
+ccTog.onclick();
+const ccBody = ccHu.querySelector('.df-body');
+if (ccBody.hidden || !textDump(ccBody).includes('export const legacy = 1;')) {{
+  throw new Error('Cross-Cutting Heads Up deleted ref did not render diff');
+}}
+
+// 5. Persian localization on Heads Up ref toggle
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext(rawScript, sandbox);
+const faHuTog = appEl.querySelector('.cc').querySelector('.ref-row').querySelector('.df-tog');
+if (!faHuTog || faHuTog.textContent === 'Inline Diff') {{
+  throw new Error('Expected localized Persian label on Heads Up ref toggle');
+}}
+
+console.log('INLINE_DIFF_HU_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node Heads Up inline diff check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("INLINE_DIFF_HU_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

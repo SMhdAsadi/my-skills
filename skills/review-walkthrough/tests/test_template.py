@@ -16,12 +16,18 @@ def extract_main_script(html: str) -> str:
 
 NODE_DOM_PREAMBLE = """
 function makeEl(tag) {
+  let cls = '';
+  const syncCls = () => { cls = Array.from(el.classList._set).join(' '); };
   const el = {
     tagName: String(tag || 'DIV').toUpperCase(),
     parentNode: null,
     children: [],
     attrs: {},
-    className: '',
+    get className() { return cls; },
+    set className(v) {
+      cls = String(v || '');
+      el.classList._set = new Set(cls.split(/\\s+/).filter(Boolean));
+    },
     textContent: '',
     value: '',
     selected: false,
@@ -32,9 +38,9 @@ function makeEl(tag) {
     getBoundingClientRect() { return this._rect || { top: 0, bottom: this.offsetHeight || 0 }; },
     classList: {
       _set: new Set(),
-      add(c) { this._set.add(c); },
-      remove(c) { this._set.delete(c); },
-      toggle(c, f) { if (f === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); } else if (f) this._set.add(c); else this._set.delete(c); },
+      add(c) { this._set.add(c); syncCls(); },
+      remove(c) { this._set.delete(c); syncCls(); },
+      toggle(c, f) { if (f === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); } else if (f) this._set.add(c); else this._set.delete(c); syncCls(); },
       contains(c) { return this._set.has(c); }
     },
     dataset: {},
@@ -1155,8 +1161,8 @@ const faBody = faFile0.querySelector('.df-body');
 if (faBody.querySelector('.df-scroll').getAttribute('dir') !== 'ltr') {{
   throw new Error('RTL walkthrough diff scroll container must stay dir=ltr');
 }}
-if (faTog.textContent === 'Inline Diff') {{
-  throw new Error('Expected localized Persian label on diff toggle button');
+if (faTog.textContent !== '' || !String(faTog.getAttribute('aria-label') || '').includes('نمایش تغییرات')) {{
+  throw new Error('Expected icon-only diff toggle with localized Persian aria-label, got text=' + JSON.stringify(faTog.textContent) + ' aria-label=' + faTog.getAttribute('aria-label'));
 }}
 
 console.log('INLINE_DIFF_SLICE_OK');
@@ -1325,8 +1331,8 @@ dataEl.textContent = JSON.stringify(faPayload);
 appEl.children = [];
 vm.runInNewContext(rawScript, sandbox);
 const faHuTog = appEl.querySelector('.cc').querySelector('.ref-row').querySelector('.df-tog');
-if (!faHuTog || faHuTog.textContent === 'Inline Diff') {{
-  throw new Error('Expected localized Persian label on Heads Up ref toggle');
+if (!faHuTog || faHuTog.textContent !== '' || !String(faHuTog.getAttribute('aria-label') || '').includes('نمایش تغییرات')) {{
+  throw new Error('Expected icon-only Heads Up diff toggle with localized Persian aria-label');
 }}
 
 console.log('INLINE_DIFF_HU_OK');
@@ -1923,6 +1929,178 @@ console.log('STICKY_COLLAPSE_OK');
             f"Node sticky/collapse check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("STICKY_COLLAPSE_OK", res.stdout)
+
+    def test_icon_only_diff_pill_toggle_in_node(self):
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["headsUp"] = [
+            {
+                "title": "Multi-ref check",
+                "body": "Check both refs.",
+                "refs": [
+                    {"path": "src/auth/token.ts", "startLine": 1, "endLine": 10},
+                    {"path": "src/auth/other.ts", "startLine": 1, "endLine": 5},
+                ],
+            }
+        ]
+        payload["crossCutting"] = {
+            "headsUp": [
+                {
+                    "title": "Shared helper",
+                    "body": "Verify shared helper.",
+                    "refs": [{"path": "src/auth/token.ts", "startLine": 1, "endLine": 10}],
+                }
+            ]
+        }
+        payload["diffs"] = {
+            "src/auth/token.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -1,2 +1,2 @@",
+                        "lines": [{"t": "-", "c": "a = 1;"}, {"t": "+", "c": "a = 2;"}],
+                    }
+                ],
+            },
+            "src/auth/other.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 1,
+                        "newStart": 1,
+                        "newCount": 1,
+                        "header": "@@ -1,1 +1,1 @@",
+                        "lines": [{"t": "+", "c": "export const x = 1;"}],
+                    }
+                ],
+            },
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+// 1. Slice file .ref-pill contains icon-only .df-tog right beside .cp-btn
+const fileLi = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
+const filePill = fileLi.querySelector('.ref-pill');
+const fileTog = filePill && filePill.querySelector('.df-tog');
+const fileCp = filePill && filePill.querySelector('.cp-btn');
+const fileBody = fileLi.querySelector('.df-body');
+if (!filePill || !fileTog || !fileCp) {{
+  throw new Error('Expected .df-tog and .cp-btn embedded inside slice file .ref-pill');
+}}
+const cpIdx = filePill.children.indexOf(fileCp), togIdx = filePill.children.indexOf(fileTog);
+if (cpIdx < 0 || togIdx !== cpIdx + 1) {{
+  throw new Error('Expected .df-tog right beside .cp-btn inside .ref-pill');
+}}
+if (fileTog.textContent !== '' || fileTog.querySelectorAll('svg').length !== 1) {{
+  throw new Error('Expected icon-only .df-tog with single SVG inside .ref-pill');
+}}
+if (!String(fileTog.getAttribute('aria-label') || '').startsWith('Inline Diff: src/auth/token.ts') || fileTog.getAttribute('title') !== fileTog.getAttribute('aria-label')) {{
+  throw new Error('Expected localized title and aria-label on icon-only .df-tog, got ' + fileTog.getAttribute('aria-label'));
+}}
+if (fileTog.getAttribute('aria-controls') !== fileBody.getAttribute('id')) {{
+  throw new Error('Expected .df-tog aria-controls to match .df-body id');
+}}
+if (filePill.className.includes('open')) {{
+  throw new Error('Expected .ref-pill not highlighted when diff is closed');
+}}
+
+// 2. Opening file diff highlights .ref-pill; switching editor preserves .df-tog, highlight, and click behavior; .df-col clears highlight
+fileTog.onclick();
+if (!filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'true') {{
+  throw new Error('Expected .ref-pill.open highlight when diff is expanded');
+}}
+const edSel = appEl.querySelector('.ed-sel');
+edSel.value = 'cursor';
+edSel.onchange();
+if (!filePill.querySelector('.df-tog') || !filePill.querySelector('.cp-btn') || !filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'true') {{
+  throw new Error('Expected updLinks() to preserve .df-tog, .cp-btn, aria-expanded, and .open highlight');
+}}
+if (!String(filePill.querySelector('a.rl').getAttribute('href') || '').startsWith('cursor://')) {{
+  throw new Error('Expected updLinks() to update editor link inside .ref-pill');
+}}
+fileTog.onclick();
+if (filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'false' || !fileBody.hidden) {{
+  throw new Error('Expected .df-tog click after updLinks() to collapse diff and clear highlight');
+}}
+fileTog.onclick();
+if (!filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'true') {{
+  throw new Error('Expected .df-tog click after updLinks() to re-open diff');
+}}
+fileLi.querySelector('.df-body').querySelector('.df-col').onclick();
+if (filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'false') {{
+  throw new Error('Expected .df-col collapse to clear .ref-pill.open highlight');
+}}
+
+// 3. Heads Up multi-ref .ref-pills embed .df-tog directly and switch highlight cleanly
+const huItem = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0];
+const huPills = huItem.querySelector('.ref-row').querySelectorAll('.ref-pill');
+const huBody = huItem.querySelector('.df-body');
+if (huPills.length !== 2 || huPills.some(p => !p.querySelector('.df-tog') || p.querySelector('.df-tog').textContent !== '' || !p.querySelector('.cp-btn') || p.querySelector('.df-tog').getAttribute('aria-controls') !== huBody.getAttribute('id'))) {{
+  throw new Error('Expected icon-only .df-tog with matching aria-controls inside every Heads Up .ref-pill');
+}}
+huPills[0].querySelector('.df-tog').onclick();
+if (!huPills[0].className.includes('open') || huPills[1].className.includes('open')) {{
+  throw new Error('Expected ref 0 .ref-pill highlighted and ref 1 unhighlighted');
+}}
+huPills[1].querySelector('.df-tog').onclick();
+if (huPills[0].className.includes('open') || !huPills[1].className.includes('open')) {{
+  throw new Error('Expected highlight to transfer from ref 0 pill to ref 1 pill');
+}}
+huItem.querySelector('.df-body').querySelector('.df-col').onclick();
+if (huPills[1].className.includes('open')) {{
+  throw new Error('Expected .df-col collapse to clear Heads Up .ref-pill highlight');
+}}
+
+// 4. Cross-Cutting Heads Up .ref-pill also embeds icon-only .df-tog and highlights when open
+const ccPill = appEl.querySelector('.cc').querySelector('.ref-pill');
+const ccTog = ccPill && ccPill.querySelector('.df-tog');
+if (!ccTog || ccTog.textContent !== '') throw new Error('Expected icon-only .df-tog inside Cross-Cutting .ref-pill');
+ccTog.onclick();
+if (!ccPill.className.includes('open')) throw new Error('Expected Cross-Cutting .ref-pill.open highlight');
+ccTog.onclick();
+if (ccPill.className.includes('open')) throw new Error('Expected Cross-Cutting .ref-pill highlight cleared on toggle');
+
+// 5. RTL (fa) preserves icon-only pill behavior, title/aria-label, aria-controls, and .open highlight
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected RTL dir for fa');
+const faHuPills = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.ref-row').querySelectorAll('.ref-pill');
+const faHuBody = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.df-body');
+const faT0 = faHuPills[0].querySelector('.df-tog');
+if (faT0.textContent !== '' || !String(faT0.getAttribute('aria-label') || '').includes('نمایش تغییرات') || faT0.getAttribute('title') !== faT0.getAttribute('aria-label') || faT0.getAttribute('aria-controls') !== faHuBody.getAttribute('id')) {{
+  throw new Error('Expected RTL icon-only .df-tog attributes');
+}}
+faT0.onclick();
+if (!faHuPills[0].className.includes('open')) throw new Error('Expected RTL .ref-pill.open highlight');
+faHuPills[1].querySelector('.df-tog').onclick();
+if (faHuPills[0].className.includes('open') || !faHuPills[1].className.includes('open')) {{
+  throw new Error('Expected RTL .ref-pill highlight switch');
+}}
+
+console.log('ICON_PILL_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node icon-only pill check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("ICON_PILL_OK", res.stdout)
 
 
 if __name__ == "__main__":

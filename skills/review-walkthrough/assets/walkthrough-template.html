@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Review walkthrough</title>
 <script type="application/json" id="walkthrough-data">{}</script>
-<script>(function(){var r=document.documentElement;try{var d=JSON.parse(document.getElementById('walkthrough-data').textContent),l=d.lang||'en';r.lang=l;r.dir=/^(fa|ar|he|ur|ps|ku|yi|dv)/i.test(l)?'rtl':'ltr'}catch(e){}try{var t=localStorage.getItem('rw-theme');if(t==='light'||t==='dark')r.dataset.theme=t}catch(e){}})()</script>
+<script>(function(){var r=document.documentElement;try{var d=JSON.parse(document.getElementById('walkthrough-data').textContent),l=d.lang||'en';r.lang=l;r.dir=/^(fa|ar|he|ur|ps|ku|yi|dv)/i.test(l)?'rtl':'ltr'}catch(e){}try{var t=localStorage.getItem('rw-theme');if(t==='light'||t==='dark')r.dataset.theme=t;if(localStorage.getItem('rw-diff-view')==='split')r.classList.add('dv-split')}catch(e){}})()</script>
 <style>
 @font-face{font-family:"Vazirmatn";font-weight:400;font-style:normal;font-display:swap;src:local("Vazirmatn"),local("Vazirmatn Regular"),local("Vazir")}
 @font-face{font-family:"Vazirmatn";font-weight:600;font-style:normal;font-display:swap;src:local("Vazirmatn SemiBold"),local("Vazirmatn Bold"),local("Vazir Bold")}
@@ -25,7 +25,7 @@ b,strong,h1,h2,h3,h4{font-weight:600}
 main{min-width:0}
 .hdr{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)}
 .row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.actions{display:flex;gap:8px;align-items:center}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 h1{margin:0;font-size:26px;line-height:1.3;flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
 h2{margin:0 0 12px;font-size:21px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 h3{margin:0 0 10px;font-size:13px;color:var(--text-muted)}
@@ -120,18 +120,19 @@ html[dir=rtl] .sl-tog[aria-expanded=false] svg{transform:rotate(90deg)}
 .df-cd{white-space:pre;padding-inline:8px}
 .df-hd{background:rgba(228,86,73,.28);border-radius:2px}
 .df-ha{background:rgba(80,161,79,.28);border-radius:2px}
-.sy-c{color:var(--sy-c)}
-.sy-s{color:var(--sy-s)}
-.sy-k{color:var(--sy-k)}
-.sy-t{color:var(--sy-t)}
-.sy-n{color:var(--sy-n)}
-.sy-f{color:var(--sy-f)}
-.sy-g{color:var(--sy-g)}
+.sy-c{color:var(--sy-c)}.sy-s{color:var(--sy-s)}.sy-k{color:var(--sy-k)}.sy-t{color:var(--sy-t)}.sy-n{color:var(--sy-n)}.sy-f{color:var(--sy-f)}.sy-g{color:var(--sy-g)}
 .df-msg{padding:10px 12px;font:13px/1.5 var(--font);color:var(--text-2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .df-ide{color:var(--accent);font:600 12px/1.4 var(--font);text-decoration:none}
 .df-ide:hover{text-decoration:underline}
+.df-spl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);direction:ltr;unicode-bidi:isolate;background:var(--surface)}
+.df-pane{overflow-x:auto;min-width:0}
+.df-pane.old{border-inline-end:1px solid var(--border)}
+.df-r.emp{background:var(--code-bg);opacity:.55}
+.df-bar .seg button{padding:2px 7px;font-size:12px}
+.df-bar .actions{gap:6px}
 svg{flex:none}
-@media print{.seg,.ed-sel,.icon-btn,.cp-btn,.sl-tog svg{display:none!important}.df-tog,.df-bar,.df-btn{display:none!important}.df-body[hidden]{display:none!important}.sl-h{position:static;border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}.sl-body[hidden]{display:block!important}.card{margin-bottom:16px}.hu-item,.co,ul.chk li{break-inside:avoid}h1,h2,h3,h4,.sl-h{break-after:avoid}}
+@media(min-width:961px){html.dv-split .wrap{max-width:min(1280px,calc(100vw - 32px))}}
+@media print{.seg,.ed-sel,.icon-btn,.cp-btn,.sl-tog svg{display:none!important}.df-tog,.df-bar,.df-btn{display:none!important}.df-body[hidden]{display:none!important}html.dv-split .wrap{max-width:780px}.sl-h{position:static;border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}.sl-body[hidden]{display:block!important}.card{margin-bottom:16px}.hu-item,.co,ul.chk li{break-inside:avoid}h1,h2,h3,h4,.sl-h{break-after:avoid}}
 </style>
 </head>
 <body>
@@ -144,8 +145,8 @@ const EDITORS=['vscode','cursor','windsurf','zed','android-studio','goland','ide
 const VALID_ED=['vscode','vscode-insiders','cursor','windsurf','vscodium','zed','idea','goland','android-studio','studio','webstorm','pycharm','copy'];
 const ED_LABELS={vscode:'VS Code','vscode-insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',zed:'Zed','android-studio':'Android Studio',goland:'GoLand',webstorm:'WebStorm',pycharm:'PyCharm',idea:'JetBrains',copy:'Copy Only'};
 const I={
-en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Files',skim:'Skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',browser:'Open in browser',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE'},
-fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌ها',skim:'بررسی گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',browser:'باز کردن در مرورگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE'}
+en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Files',skim:'Skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',browser:'Open in browser',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split'},
+fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌ها',skim:'بررسی گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',browser:'باز کردن در مرورگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم'}
 };
 
 const P={open:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',sys:'M4 5h16v10H4zM9 19h6M12 15v4',sun:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 13A8 8 0 0 1 11 4a8 8 0 1 0 9 9z',copy:'M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2zM4 8H2v12a2 2 0 0 0 2 2h12v-2H4V8z',chev:'M6 9l6 6 6-6'};
@@ -153,7 +154,16 @@ const h=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){con
 const icon=(n,c)=>{const s=document.createElementNS(NS,'svg');[['viewBox','0 0 24 24'],['width',14],['height',14],['fill','none'],['stroke','currentColor'],['stroke-width',2],['stroke-linecap','round'],['stroke-linejoin','round'],['aria-hidden','true'],['class',c||'']].forEach(([k,v])=>s.setAttribute(k,v));const p=document.createElementNS(NS,'path');p.setAttribute('d',P[n]||P.open);s.append(p);return s};
 
 const root=document.documentElement,app=document.getElementById('app');
-let D,L='en',R=false,S=I.en,CB={},curEd='vscode';
+let D,L='en',R=false,S=I.en,CB={},curEd='vscode',dView='unified';
+const dfReg=new Map();
+const diffViewSeg=()=>h('div',{class:'seg',role:'group','aria-label':S.diffView},[['unified',S.unified],['split',S.splitView]].map(([v,l])=>h('button',{class:'dv-btn',type:'button','data-dv':v,'aria-pressed':String(dView===v),text:l,onclick:()=>setDiffView(v)})));
+function setDiffView(v){
+dView=v==='split'?'split':'unified';
+try{localStorage.setItem('rw-diff-view',dView)}catch(e){}
+root.classList.toggle('dv-split',dView==='split');
+dfReg.forEach(({r,showAll},b)=>renderDiff(b,r,showAll));
+document.querySelectorAll('.dv-btn').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-dv')===dView)));
+}
 const setLang=l=>{L=typeof l==='string'&&l?l:'en';const b=L.split('-')[0].toLowerCase();R=/^(fa|ar|he|ur|ps|ku|yi|dv)$/.test(b);root.lang=L;root.dir=R?'rtl':'ltr';S=Object.assign({},I.en,I[b]||{})};
 const f=n=>L.toLowerCase().startsWith('fa')?n.toLocaleString('fa-IR',{useGrouping:false}):String(n);
 const T='(?:--?[A-Za-z0-9_]|[A-Za-z0-9_])[A-Za-z0-9_]*(?:[.\\-/+:][A-Za-z0-9_]+)*',LAT=new RegExp('('+T+'(?:[ \\t]+'+T+')*)');
@@ -164,19 +174,19 @@ const str=(v,w)=>{if(typeof v!=='string'||!v.trim())throw Error(w)},prose=(v,w)=
 function pref(o,w){if(!isObj(o)||!SAFE(o.path))throw Error(w);if(!Number.isInteger(o.startLine)||o.startLine<1)throw Error(w);if(o.endLine!=null&&(!Number.isInteger(o.endLine)||o.endLine<o.startLine))throw Error(w);if(o.status!=null&&!['modified','added','deleted'].includes(o.status))throw Error(w)}
 function checkHu(l,w,mr){if(!Array.isArray(l))throw Error(w);l.forEach((hu,j)=>{const c=w+j;if(!isObj(hu))throw Error(c);str(hu.title,c);prose(hu.body,c);if(hu.refs==null){if(mr>0)throw Error(c)}else{if(!Array.isArray(hu.refs)||hu.refs.length<mr)throw Error(c);hu.refs.forEach((r,k)=>pref(r,c+k))}if(hu.extra!=null)strArr(hu.extra,c,0);if(hu.lookFor!=null)str(hu.lookFor,c)})}
 function check(d){
- if(!isObj(d)||d.schemaVersion!==3)throw Error('schemaVersion');str(d.lang,'lang');
- const m=d.meta;if(!isObj(m))throw Error('meta');['title','branch','base','headSha'].forEach(k=>str(m[k],k));
- if(m.markdownPath!=null)str(m.markdownPath,'md');if(!isObj(m.stats))throw Error('stats');
- ['files','added','removed'].forEach(k=>{if(!Number.isInteger(m.stats[k])||m.stats[k]<0)throw Error(k)});
- if(d.repo!=null){if(!isObj(d.repo))throw Error('repo');const ed=d.repo.defaultEditor!=null?d.repo.defaultEditor:d.repo.editor;if(ed!=null&&!VALID_ED.includes(ed))throw Error('ed')}
- const ov=d.overview;if(!isObj(ov))throw Error('ov');str(ov.title,'ov.t');str(ov.affects,'ov.a');
- if(ov.summary!=null)strArr(ov.summary,'ov.s',0);
- if(ov.split!=null){if(!isObj(ov.split))throw Error('split');str(ov.split.recommendation,'split.r');if(ov.split.boundaries!=null)strArr(ov.split.boundaries,'split.b',0)}
- if(ov.skim!=null){if(!Array.isArray(ov.skim))throw Error('skim');ov.skim.forEach((p,i)=>{if(!SAFE(p))throw Error('skim'+i)})}
- const sl=d.slices;if(!Array.isArray(sl)||!sl.length)throw Error('slices');
- const ids=new Set();
- sl.forEach((s,i)=>{const w='s'+i;if(!isObj(s)||typeof s.id!=='string'||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id)||ids.has(s.id))throw Error(w);ids.add(s.id);str(s.title,w);strArr(s.summary,w,1);if(!Array.isArray(s.files)||!s.files.length)throw Error(w);s.files.forEach((x,j)=>{pref(x,w+j);str(x.role,w+j);prose(x.summary,w+j)});if(s.headsUp!=null)checkHu(s.headsUp,w,1);if(s.qa!=null)strArr(s.qa,w,0)});
- if(d.crossCutting!=null){const cc=d.crossCutting;if(!isObj(cc))throw Error('cc');if(cc.title!=null)str(cc.title,'cc');if(cc.headsUp!=null)checkHu(cc.headsUp,'cc',0);if(cc.qa!=null)strArr(cc.qa,'cc',0);if(!((cc.headsUp&&cc.headsUp.length)||(cc.qa&&cc.qa.length)))throw Error('cc.empty')}}
+if(!isObj(d)||d.schemaVersion!==3)throw Error('schemaVersion');str(d.lang,'lang');
+const m=d.meta;if(!isObj(m))throw Error('meta');['title','branch','base','headSha'].forEach(k=>str(m[k],k));
+if(m.markdownPath!=null)str(m.markdownPath,'md');if(!isObj(m.stats))throw Error('stats');
+['files','added','removed'].forEach(k=>{if(!Number.isInteger(m.stats[k])||m.stats[k]<0)throw Error(k)});
+if(d.repo!=null){if(!isObj(d.repo))throw Error('repo');const ed=d.repo.defaultEditor!=null?d.repo.defaultEditor:d.repo.editor;if(ed!=null&&!VALID_ED.includes(ed))throw Error('ed')}
+const ov=d.overview;if(!isObj(ov))throw Error('ov');str(ov.title,'ov.t');str(ov.affects,'ov.a');
+if(ov.summary!=null)strArr(ov.summary,'ov.s',0);
+if(ov.split!=null){if(!isObj(ov.split))throw Error('split');str(ov.split.recommendation,'split.r');if(ov.split.boundaries!=null)strArr(ov.split.boundaries,'split.b',0)}
+if(ov.skim!=null){if(!Array.isArray(ov.skim))throw Error('skim');ov.skim.forEach((p,i)=>{if(!SAFE(p))throw Error('skim'+i)})}
+const sl=d.slices;if(!Array.isArray(sl)||!sl.length)throw Error('slices');
+const ids=new Set();
+sl.forEach((s,i)=>{const w='s'+i;if(!isObj(s)||typeof s.id!=='string'||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id)||ids.has(s.id))throw Error(w);ids.add(s.id);str(s.title,w);strArr(s.summary,w,1);if(!Array.isArray(s.files)||!s.files.length)throw Error(w);s.files.forEach((x,j)=>{pref(x,w+j);str(x.role,w+j);prose(x.summary,w+j)});if(s.headsUp!=null)checkHu(s.headsUp,w,1);if(s.qa!=null)strArr(s.qa,w,0)});
+if(d.crossCutting!=null){const cc=d.crossCutting;if(!isObj(cc))throw Error('cc');if(cc.title!=null)str(cc.title,'cc');if(cc.headsUp!=null)checkHu(cc.headsUp,'cc',0);if(cc.qa!=null)strArr(cc.qa,'cc',0);if(!((cc.headsUp&&cc.headsUp.length)||(cc.qa&&cc.qa.length)))throw Error('cc.empty')}}
 
 const loc=r=>r.path+':'+r.startLine+(r.endLine&&r.endLine!==r.startLine?'-'+r.endLine:'');
 const shortLoc=r=>{const rg=r.endLine&&r.endLine!==r.startLine?'-'+r.endLine:'',sg=r.path.split('/'),b=sg[sg.length-1];return((CB[b]||0)>1&&sg.length>1?'…/'+sg[sg.length-2]+'/'+b:b)+':'+r.startLine+rg};
@@ -185,232 +195,222 @@ function edUrl(r,ed){const o=D.repo||{};if(!o.root||r.status==='deleted'||ed==='
 function cpText(t,btn){const ok=()=>{btn.classList.add('done');btn.title=S.copied||'Copied!';setTimeout(()=>{btn.classList.remove('done');btn.title=S.copy+': '+t},1500)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>{});else{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}
 function refPill(r){const t=loc(r),d=shortLoc(r),u=edUrl(r,curEd),dot=r.status==='added'?h('span',{class:'std add',title:S.added}):r.status==='deleted'?h('span',{class:'std del',title:S.deleted}):null,link=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d),cp=h('button',{class:'cp-btn',type:'button',title:S.copy+': '+t,'aria-label':S.copy+': '+t,onclick:e=>{e.stopPropagation();cpText(t,cp)}},icon('copy'));return h('div',{class:'ref-pill','data-path':r.path,'data-start':r.startLine,'data-end':r.endLine||'','data-status':r.status||null},dot,link,cp,r.status==='deleted'?h('span',{class:'mut',text:S.deleted}):null)}
 
-const EXT_LANG={js:'c',mjs:'c',cjs:'c',jsx:'x',ts:'c',tsx:'x',java:'c',kt:'c',kts:'c',go:'c',rs:'c',c:'c',h:'c',cpp:'c',cc:'c',hpp:'c',cs:'c',swift:'c',dart:'c',php:'c',py:'p',rb:'p',sh:'p',bash:'p',zsh:'p',yml:'p',yaml:'p',toml:'p',html:'m',htm:'m',xml:'m',svg:'m',vue:'m',css:'s',scss:'s',less:'s',json:'j',sql:'q'};
+const EXT_LANG={};'c:js,mjs,cjs,ts,java,kt,kts,go,rs,c,h,cpp,cc,hpp,cs,swift,dart,php|x:jsx,tsx|p:py,rb,sh,bash,zsh,yml,yaml,toml|m:html,htm,xml,svg,vue|s:css,scss,less|j:json|q:sql'.split('|').forEach(g=>{const[v,k]=g.split(':');k.split(',').forEach(e=>EXT_LANG[e]=v)});
 const KW_SET=new Set('as,async,await,break,case,catch,class,const,continue,def,default,defer,delete,do,elif,else,enum,except,export,extends,finally,fn,for,from,func,function,go,if,impl,import,in,interface,is,lambda,let,match,mut,new,not,or,and,package,pass,private,pub,public,raise,return,select,static,struct,switch,throw,throws,trait,try,type,typeof,use,var,void,while,with,yield,true,false,null,None,True,False,nil,undefined,self,this,super'.split(','));
 const TY_SET=new Set('any,bool,boolean,byte,char,double,f32,f64,float,i32,i64,int,int64,number,object,rune,str,string,u32,u64,uint,unknown,Promise,Array,Map,Set,Record,Error'.split(','));
 const langOf=p=>{const b=String(p||'').split('/').pop().toLowerCase(),i=b.lastIndexOf('.');return i>0?EXT_LANG[b.slice(i+1)]||'':''};
 function tokSyntax(line,lg){
- if(!lg||!line)return[[line,'']];
- const out=[];let i=0,n=line.length,buf='',inTag=0;
- const fl=()=>{if(buf){out.push([buf,'']);buf=''}};
- const push=(s,c)=>{if(s)out.push([s,c])};
- const eatStr=q=>{let j=i+1;while(j<n){if(line[j]==='\\'&&j+1<n){j+=2;continue}if(line[j]===q){j++;break}j++}fl();push(line.slice(i,j),'sy-s');i=j};
- while(i<n){
-  const ch=line[i],nx=line[i+1];
-  if((lg==='c'||lg==='x'||lg==='s')&&ch==='/'&&nx==='/'){fl();push(line.slice(i),'sy-c');break}
-  if((lg==='c'||lg==='x'||lg==='s')&&ch==='/'&&nx==='*'){const k=line.indexOf('*/',i+2),e=k<0?n:k+2;fl();push(line.slice(i,e),'sy-c');i=e;continue}
-  if(lg==='p'&&ch==='#'){fl();push(line.slice(i),'sy-c');break}
-  if(lg==='q'&&ch==='-'&&nx==='-'){fl();push(line.slice(i),'sy-c');break}
-  if(lg==='m'&&ch==='<'&&line.slice(i,i+4)==='<!--'){const k=line.indexOf('-->',i+4),e=k<0?n:k+3;fl();push(line.slice(i,e),'sy-c');i=e;continue}
-  if(ch==='"'||(ch==="'"&&(lg!=='m'||inTag))||(ch==='`'&&(lg==='c'||lg==='x'||lg==='p'))){eatStr(ch);continue}
-  if((lg==='m'||lg==='x')&&ch==='<'){const m=line.slice(i).match(/^<\/?[A-Za-z_][A-Za-z0-9:.-]*/);if(m){fl();push(m[0],'sy-g');i+=m[0].length;inTag=1;continue}}
-  if((lg==='m'||lg==='x')&&inTag&&ch==='>'){fl();push('>','sy-g');inTag=0;i++;continue}
-  if((ch>='0'&&ch<='9')||(ch==='#'&&lg==='s'&&(i===0||/[\s:,(]/.test(line[i-1]))&&(/:/.test(line.slice(0,i))||/^#[0-9a-fA-F]{3,8}\s*[;,)]/.test(line.slice(i))))){const m=line.slice(i).match(/^(?:#[0-9a-fA-F]{3,8}(?=[;\s,)}\/]|$)|0[xXbBoO][0-9a-fA-F_]+|\d[\d_]*(?:\.[\d_]+)?)/);if(m){fl();push(m[0],'sy-n');i+=m[0].length;continue}}
-  if(/[A-Za-z_$]/.test(ch)){
-   let j=i+1;while(j<n&&/[A-Za-z0-9_$]/.test(line[j]))j++;
-   const w=line.slice(i,j);let cl='';
-   if(lg==='j'){if(w==='true'||w==='false'||w==='null')cl='sy-k'}
-   else if(KW_SET.has(w))cl='sy-k';
-   else if(TY_SET.has(w)||/^[A-Z][A-Za-z0-9_]*$/.test(w))cl='sy-t';
-   else if(line[j]==='(')cl='sy-f';
-   if(cl){fl();push(w,cl)}else buf+=w;
-   i=j;continue;
-  }
-  buf+=ch;i++;
- }
- fl();return out;
+if(!lg||!line)return[[line,'']];
+const out=[],cx=lg==='c'||lg==='x';let i=0,n=line.length,buf='',inTag=0;
+const fl=()=>{if(buf){out.push([buf,'']);buf=''}},ps=(s,c)=>{fl();if(s)out.push([s,c])};
+const eatStr=q=>{let j=i+1;while(j<n){if(line[j]==='\\'&&j+1<n){j+=2;continue}if(line[j]===q){j++;break}j++}ps(line.slice(i,j),'sy-s');i=j};
+while(i<n){
+const ch=line[i],nx=line[i+1];
+if((cx||lg==='s')&&ch==='/'&&nx==='/'){ps(line.slice(i),'sy-c');break}
+if((cx||lg==='s')&&ch==='/'&&nx==='*'){const k=line.indexOf('*/',i+2),e=k<0?n:k+2;ps(line.slice(i,e),'sy-c');i=e;continue}
+if(lg==='p'&&ch==='#'){ps(line.slice(i),'sy-c');break}
+if(lg==='q'&&ch==='-'&&nx==='-'){ps(line.slice(i),'sy-c');break}
+if(lg==='m'&&ch==='<'&&line.slice(i,i+4)==='<!--'){const k=line.indexOf('-->',i+4),e=k<0?n:k+3;ps(line.slice(i,e),'sy-c');i=e;continue}
+if(ch==='"'||(ch==="'"&&(lg!=='m'||inTag))||(ch==='`'&&(cx||lg==='p'))){eatStr(ch);continue}
+if((lg==='m'||lg==='x')&&ch==='<'){const m=line.slice(i).match(/^<\/?[A-Za-z_][A-Za-z0-9:.-]*/);if(m){ps(m[0],'sy-g');i+=m[0].length;inTag=1;continue}}
+if((lg==='m'||lg==='x')&&inTag&&ch==='>'){ps('>','sy-g');inTag=0;i++;continue}
+if((ch>='0'&&ch<='9')||(ch==='#'&&lg==='s'&&(i===0||/[\s:,(]/.test(line[i-1]))&&(/:/.test(line.slice(0,i))||/^#[0-9a-fA-F]{3,8}\s*[;,)]/.test(line.slice(i))))){const m=line.slice(i).match(/^(?:#[0-9a-fA-F]{3,8}(?=[;\s,)}\/]|$)|0[xXbBoO][0-9a-fA-F_]+|\d[\d_]*(?:\.[\d_]+)?)/);if(m){ps(m[0],'sy-n');i+=m[0].length;continue}}
+if(/[A-Za-z_$]/.test(ch)){
+let j=i+1;while(j<n&&/[A-Za-z0-9_$]/.test(line[j]))j++;
+const w=line.slice(i,j);let cl='';
+if(lg==='j'){if(w==='true'||w==='false'||w==='null')cl='sy-k'}
+else if(KW_SET.has(w))cl='sy-k';
+else if(TY_SET.has(w)||/^[A-Z][A-Za-z0-9_]*$/.test(w))cl='sy-t';
+else if(line[j]==='(')cl='sy-f';
+if(cl)ps(w,cl);else buf+=w;
+i=j;continue;
+}
+buf+=ch;i++;
+}
+fl();return out;
 }
 function intraSpans(a,b){
- if(a===b)return[[0,0],[0,0]];
- let p=0;const al=a.length,bl=b.length,W=/[A-Za-z0-9_$]/;
- while(p<al&&p<bl&&a[p]===b[p])p++;
- while(p>0&&W.test(a[p-1])&&(W.test(a[p]||'')||W.test(b[p]||'')))p--;
- let s=0;
- while(s<al-p&&s<bl-p&&a[al-1-s]===b[bl-1-s])s++;
- while(s>0&&(W.test(a[al-s])||W.test(b[bl-s]))&&(W.test(a[al-s-1]||'')||W.test(b[bl-s-1]||'')))s--;
- return[[p,al-s],[p,bl-s]];
+if(a===b)return[[0,0],[0,0]];
+let p=0;const al=a.length,bl=b.length,W=/[A-Za-z0-9_$]/;
+while(p<al&&p<bl&&a[p]===b[p])p++;
+while(p>0&&W.test(a[p-1])&&(W.test(a[p]||'')||W.test(b[p]||'')))p--;
+let s=0;
+while(s<al-p&&s<bl-p&&a[al-1-s]===b[bl-1-s])s++;
+while(s>0&&(W.test(a[al-s])||W.test(b[bl-s]))&&(W.test(a[al-s-1]||'')||W.test(b[bl-s-1]||'')))s--;
+return[[p,al-s],[p,bl-s]];
 }
 function simScore(a,b){
- const ta=a.trim(),tb=b.trim();
- if(!ta||!tb)return 0;
- let p=0,s=0;const al=ta.length,bl=tb.length,mx=Math.max(al,bl);
- while(p<al&&p<bl&&ta[p]===tb[p])p++;
- while(s<al-p&&s<bl-p&&ta[al-1-s]===tb[bl-1-s])s++;
- if((p+s)/mx>=0.4)return(p+s)/mx;
- const wa=new Set(ta.match(/[A-Za-z0-9_]+/g)||[]),wb=new Set(tb.match(/[A-Za-z0-9_]+/g)||[]);
- if(!wa.size||!wb.size)return 0;
- let hit=0;wa.forEach(w=>{if(wb.has(w))hit++});
- return (2*hit)/(wa.size+wb.size);
+const ta=a.trim(),tb=b.trim();
+if(!ta||!tb)return 0;
+let p=0,s=0;const al=ta.length,bl=tb.length,mx=Math.max(al,bl);
+while(p<al&&p<bl&&ta[p]===tb[p])p++;
+while(s<al-p&&s<bl-p&&ta[al-1-s]===tb[bl-1-s])s++;
+if((p+s)/mx>=0.4)return(p+s)/mx;
+const wa=new Set(ta.match(/[A-Za-z0-9_]+/g)||[]),wb=new Set(tb.match(/[A-Za-z0-9_]+/g)||[]);
+if(!wa.size||!wb.size)return 0;
+let hit=0;wa.forEach(w=>{if(wb.has(w))hit++});
+return(2*hit)/(wa.size+wb.size);
 }
 function pairLines(lines){
- const items=[];let i=0;
- while(i<lines.length){
-  if(lines[i].t===' '){items.push({k:'ctx',c:lines[i].c});i++;continue}
-  const ds=[],as=[];
-  while(i<lines.length&&lines[i].t==='-'){ds.push(lines[i].c);i++}
-  while(i<lines.length&&lines[i].t==='+'){as.push(lines[i].c);i++}
-  if(!ds.length){as.forEach(c=>items.push({k:'add',c}));continue}
-  if(!as.length){ds.forEach(c=>items.push({k:'del',c}));continue}
-  const n=ds.length,m=as.length,dp=Array.from({length:n+1},()=>Array(m+1).fill(0)),sc=ds.map(d=>as.map(a=>simScore(d,a)));
-  for(let r=n-1;r>=0;r--)for(let c=m-1;c>=0;c--){
-   dp[r][c]=Math.max(dp[r+1][c],dp[r][c+1],sc[r][c]>=0.4?dp[r+1][c+1]+sc[r][c]:0);
-  }
-  let r=0,c=0;
-  while(r<n&&c<m){
-   if(sc[r][c]>=0.4&&dp[r][c]===dp[r+1][c+1]+sc[r][c]){
-    const [od,nw]=intraSpans(ds[r],as[c]);
-    items.push({k:'mod',oc:ds[r],nc:as[c],od,nw});r++;c++;
-   }else if(dp[r+1][c]>=dp[r][c+1]){items.push({k:'del',c:ds[r++]})}
-   else{items.push({k:'add',c:as[c++]})}
-  }
-  while(r<n)items.push({k:'del',c:ds[r++]});
-  while(c<m)items.push({k:'add',c:as[c++]});
- }
- return items;
+const items=[];let i=0;
+while(i<lines.length){
+if(lines[i].t===' '){items.push({k:'ctx',c:lines[i].c});i++;continue}
+const ds=[],as=[];
+while(i<lines.length&&lines[i].t==='-'){ds.push(lines[i].c);i++}
+while(i<lines.length&&lines[i].t==='+'){as.push(lines[i].c);i++}
+if(!ds.length){as.forEach(c=>items.push({k:'add',c}));continue}
+if(!as.length){ds.forEach(c=>items.push({k:'del',c}));continue}
+const n=ds.length,m=as.length,dp=Array.from({length:n+1},()=>Array(m+1).fill(0)),sc=ds.map(d=>as.map(a=>simScore(d,a)));
+for(let r=n-1;r>=0;r--)for(let c=m-1;c>=0;c--){
+dp[r][c]=Math.max(dp[r+1][c],dp[r][c+1],sc[r][c]>=0.4?dp[r+1][c+1]+sc[r][c]:0);
+}
+let r=0,c=0;
+while(r<n&&c<m){
+if(sc[r][c]>=0.4&&dp[r][c]===dp[r+1][c+1]+sc[r][c]){
+const[od,nw]=intraSpans(ds[r],as[c]);
+items.push({k:'mod',oc:ds[r],nc:as[c],od,nw});r++;c++;
+}else if(dp[r+1][c]>=dp[r][c+1]){items.push({k:'del',c:ds[r++]})}
+else{items.push({k:'add',c:as[c++]})}
+}
+while(r<n)items.push({k:'del',c:ds[r++]});
+while(c<m)items.push({k:'add',c:as[c++]});
+}
+return items;
 }
 function renderCode(line,lg,hl,hc){
- const toks=tokSyntax(line,lg);
- if(!hl||hl[1]<=hl[0])return toks.map(([tx,cl])=>cl?h('span',{class:cl,text:tx}):tx);
- const out=[];let pos=0;const [hs,he]=hl;
- toks.forEach(([tx,cl])=>{
-  const ts=pos,te=pos+tx.length;pos=te;
-  if(te<=hs||ts>=he){out.push(cl?h('span',{class:cl,text:tx}):tx);return}
-  if(ts<hs){const p=tx.slice(0,hs-ts);out.push(cl?h('span',{class:cl,text:p}):p)}
-  const mid=tx.slice(Math.max(0,hs-ts),Math.min(tx.length,he-ts));
-  if(mid)out.push(h('span',{class:(cl?cl+' ':'')+hc,text:mid}));
-  if(te>he){const p=tx.slice(he-ts);out.push(cl?h('span',{class:cl,text:p}):p)}
- });
- return out;
+const toks=tokSyntax(line,lg);
+if(!hl||hl[1]<=hl[0])return toks.map(([tx,cl])=>cl?h('span',{class:cl,text:tx}):tx);
+const out=[];let pos=0;const[hs,he]=hl;
+toks.forEach(([tx,cl])=>{
+const ts=pos,te=pos+tx.length;pos=te;
+if(te<=hs||ts>=he){out.push(cl?h('span',{class:cl,text:tx}):tx);return}
+if(ts<hs){const p=tx.slice(0,hs-ts);out.push(cl?h('span',{class:cl,text:p}):p)}
+const mid=tx.slice(Math.max(0,hs-ts),Math.min(tx.length,he-ts));
+if(mid)out.push(h('span',{class:(cl?cl+' ':'')+hc,text:mid}));
+if(te>he){const p=tx.slice(he-ts);out.push(cl?h('span',{class:cl,text:p}):p)}
+});
+return out;
 }
 const hunkHits=(hk,r,isDel)=>{const s=r.startLine,e=r.endLine||s,hs=isDel?hk.oldStart:hk.newStart,hl=isDel?(hk.oldCount||0):(hk.newCount||0);return hl===0?(hs>=s&&hs<=e):(hs<=e&&hs+hl-1>=s)};
 function renderDiff(body,r,showAll){
- const ent=D.diffs&&D.diffs[r.path];
- const ide=()=>{const u=edUrl(r,curEd);return u?h('a',{class:'df-ide',href:u,'data-path':r.path,'data-start':r.startLine,'data-status':r.status||'',text:S.openIde}):null};
- const msg=(txt,btn)=>mount(body,h('div',{class:'df-msg'},h('span',{text:txt}),h('span',{class:'actions'},btn,ide())));
- if(!ent)return msg(S.noDiff);
- if(ent.binary)return msg(S.binDiff);
- if(ent.truncated)return msg(S.tooLarge);
- const hks=ent.hunks||[];
- if(!hks.length)return msg((ent.renamedFrom?S.renamedFrom+' '+ent.renamedFrom+' · ':'')+S.noChanges);
- const isDel=(ent.status||r.status)==='deleted',scoped=hks.filter(hk=>hunkHits(hk,r,isDel)),list=showAll?hks:scoped,hasOut=scoped.length<hks.length;
- if(!showAll&&!scoped.length)return msg(S.noRangeDiff,h('button',{class:'df-btn',type:'button',text:S.showFileDiff,onclick:()=>renderDiff(body,r,true)}));
- const bar=(ent.renamedFrom||hasOut||showAll)?h('div',{class:'df-bar'},h('span',{text:ent.renamedFrom?S.renamedFrom+': '+ent.renamedFrom:(showAll?r.path:loc(r))}),hasOut?h('button',{class:'df-btn',type:'button',text:showAll?S.scopedDiff:S.fullDiff,onclick:()=>renderDiff(body,r,!showAll)}):null):null;
- const rows=[],lg=langOf(r.path);
- const row=(cls,ol,nl,sg,ln,hl,hc)=>h('div',{class:'df-r '+cls},h('span',{class:'df-ln',text:ol}),h('span',{class:'df-ln',text:nl}),h('span',{class:'df-sg',text:sg}),h('span',{class:'df-cd'},renderCode(ln,lg,hl,hc)));
- list.forEach(hk=>{
-  rows.push(h('div',{class:'df-r hk'},h('span',{class:'df-ln',text:'...'}),h('span',{class:'df-ln',text:'...'}),h('span',{class:'df-sg',text:'@@'}),h('span',{class:'df-cd',text:hk.header})));
-  let o=hk.oldStart,n=hk.newStart;
-  pairLines(hk.lines||[]).forEach(it=>{
-   if(it.k==='ctx')rows.push(row('',String(o++),String(n++),' ',it.c));
-   else if(it.k==='del')rows.push(row('del',String(o++),'','-',it.c));
-   else if(it.k==='add')rows.push(row('add','',String(n++),'+',it.c));
-   else{
-    rows.push(row('mod del',String(o++),'','~',it.oc,it.od,'df-hd'));
-    rows.push(row('mod add','',String(n++),'~',it.nc,it.nw,'df-ha'));
-   }
-  });
- });
- mount(body,bar,h('div',{class:'df-scroll',dir:'ltr'},h('div',{class:'df-tbl'},rows)));
+dfReg.set(body,{r,showAll});
+const ent=D.diffs&&D.diffs[r.path];
+const ide=()=>{const u=edUrl(r,curEd);return u?h('a',{class:'df-ide',href:u,'data-path':r.path,'data-start':r.startLine,'data-status':r.status||'',text:S.openIde}):null};
+const msg=(txt,btn)=>mount(body,h('div',{class:'df-msg'},h('span',{text:txt}),h('span',{class:'actions'},btn,ide())));
+if(!ent)return msg(S.noDiff);
+if(ent.binary)return msg(S.binDiff);
+if(ent.truncated)return msg(S.tooLarge);
+const hks=ent.hunks||[];
+if(!hks.length)return msg((ent.renamedFrom?S.renamedFrom+' '+ent.renamedFrom+' · ':'')+S.noChanges);
+const isDel=(ent.status||r.status)==='deleted',scoped=hks.filter(hk=>hunkHits(hk,r,isDel)),list=showAll?hks:scoped,hasOut=scoped.length<hks.length;
+if(!showAll&&!scoped.length)return msg(S.noRangeDiff,h('button',{class:'df-btn',type:'button',text:S.showFileDiff,onclick:()=>renderDiff(body,r,true)}));
+const bar=h('div',{class:'df-bar'},ent.renamedFrom?h('span',null,S.renamedFrom+': ',h('bdi',{dir:'ltr',text:ent.renamedFrom})):h('bdi',{dir:'ltr',text:showAll?r.path:loc(r)}),h('span',{class:'actions'},hasOut?h('button',{class:'df-btn',type:'button',text:showAll?S.scopedDiff:S.fullDiff,onclick:()=>renderDiff(body,r,!showAll)}):null,diffViewSeg()));
+const lg=langOf(r.path);
+const isSp=dView==='split',oR=[],nR=[],uR=[],ln=t=>h('span',{class:'df-ln',text:t}),sg=t=>h('span',{class:'df-sg',text:t||'\u00a0'}),rw=(c,...k)=>h('div',{class:'df-r '+c},k),cd=(x,hl,hc)=>h('span',{class:'df-cd'},x==='\u00a0'?x:renderCode(x,lg,hl,hc));
+const mk=(c,ol,nl,g,x,hl,hc)=>isSp?rw(c,ln(ol!==''?ol:nl),sg(g),cd(x,hl,hc)):rw(c,ln(ol),ln(nl),sg(g),cd(x,hl,hc));
+list.forEach(hk=>{
+if(isSp){oR.push(rw('hk',ln('...'),sg('@@'),h('span',{class:'df-cd',text:hk.header})));nR.push(rw('hk',ln('\u00a0'),sg('\u00a0'),h('span',{class:'df-cd',text:'\u00a0'})))}else uR.push(rw('hk',ln('...'),ln('...'),sg('@@'),h('span',{class:'df-cd',text:hk.header})));
+let o=hk.oldStart,n=hk.newStart;
+pairLines(hk.lines||[]).forEach(it=>{
+if(it.k==='ctx'){const os=String(o++),ns=String(n++);if(isSp){oR.push(mk('',os,'',' ',it.c));nR.push(mk('','',ns,' ',it.c))}else uR.push(mk('',os,ns,' ',it.c))}
+else if(it.k==='del'){const os=String(o++);if(isSp){oR.push(mk('del',os,'','-',it.c));nR.push(mk('emp','','','','\u00a0'))}else uR.push(mk('del',os,'','-',it.c))}
+else if(it.k==='add'){const ns=String(n++);if(isSp){oR.push(mk('emp','','','','\u00a0'));nR.push(mk('add','',ns,'+',it.c))}else uR.push(mk('add','',ns,'+',it.c))}
+else{const os=String(o++),ns=String(n++);(isSp?oR:uR).push(mk('mod del',os,'','~',it.oc,it.od,'df-hd'));(isSp?nR:uR).push(mk('mod add','',ns,'~',it.nc,it.nw,'df-ha'))}
+});
+});
+mount(body,bar,isSp?h('div',{class:'df-spl',dir:'ltr'},h('div',{class:'df-pane old'},h('div',{class:'df-tbl'},oR)),h('div',{class:'df-pane new'},h('div',{class:'df-tbl'},nR))):h('div',{class:'df-scroll',dir:'ltr'},h('div',{class:'df-tbl'},uR)));
 }
+const dfBtn=(id,t,fn)=>h('button',{class:'df-tog',type:'button','aria-expanded':'false','aria-controls':id,title:t,'aria-label':t,text:S.diff,onclick:fn});
 function diffCtl(r,id){
- let open=false,built=false;
- const body=h('div',{class:'df-body',id});body.hidden=true;
- const btn=h('button',{class:'df-tog',type:'button','aria-expanded':'false','aria-controls':id,text:S.diff,onclick:()=>{open=!open;btn.setAttribute('aria-expanded',String(open));body.hidden=!open;if(open&&!built){built=true;renderDiff(body,r,false)}}});
- return{btn,body};
+let open=false,built=false;
+const body=h('div',{class:'df-body',id});body.hidden=true;
+const btn=dfBtn(id,S.diff+': '+loc(r),()=>{open=!open;btn.setAttribute('aria-expanded',String(open));body.hidden=!open;if(open&&!built){built=true;renderDiff(body,r,false)}});
+return{btn,body};
 }
 
 function huRefs(refs,id){
- if(!refs||!refs.length)return null;
- let active=-1;
- const subs=[],btns=[];
- const panel=h('div',{class:'df-body',id});panel.hidden=true;
- const row=h('div',{class:'ref-row'},refs.map((r,idx)=>{
-  const t=loc(r),b=h('button',{class:'df-tog',type:'button','aria-expanded':'false','aria-controls':id,title:S.diff+': '+t,'aria-label':S.diff+': '+t,text:S.diff,onclick:()=>{
-   if(active===idx){active=-1;panel.hidden=true;b.setAttribute('aria-expanded','false');return}
-   btns.forEach(x=>x.setAttribute('aria-expanded','false'));
-   active=idx;b.setAttribute('aria-expanded','true');
-   if(!subs[idx]){subs[idx]=h('div');renderDiff(subs[idx],r,false)}
-   else updIde(subs[idx]);
-   mount(panel,subs[idx]);panel.hidden=false;
-  }});
-  btns.push(b);
-  return h('span',{class:'ref-grp'},refPill(r),b);
- }));
- return[row,panel];
+if(!refs||!refs.length)return null;
+let active=-1;
+const subs=[],btns=[];
+const panel=h('div',{class:'df-body',id});panel.hidden=true;
+const row=h('div',{class:'ref-row'},refs.map((r,idx)=>{
+const b=dfBtn(id,S.diff+': '+loc(r),()=>{
+if(active===idx){active=-1;panel.hidden=true;b.setAttribute('aria-expanded','false');return}
+btns.forEach(x=>x.setAttribute('aria-expanded','false'));
+active=idx;b.setAttribute('aria-expanded','true');
+if(!subs[idx]){subs[idx]=h('div');renderDiff(subs[idx],r,false)}
+else updIde(subs[idx]);
+mount(panel,subs[idx]);panel.hidden=false;
+});
+btns.push(b);
+return h('span',{class:'ref-grp'},refPill(r),b);
+}));
+return[row,panel];
 }
 
 const P1=(t,c)=>h('p',{class:c},rich(t)),co=(l,t,c)=>h('div',{class:'co '+(c||'')},h('strong',{text:l}),P1(t));
 const huBlk=(list,sk)=>!list||!list.length?null:h('div',{class:'sec-blk'},h('h3',{text:S.headsUp}),h('div',{class:'hu-list'},list.map((hu,j)=>h('div',{class:'hu-item'},h('div',{class:'hu-head'},h('span',{class:'dot'}),h('h4',null,rich(hu.title))),huRefs(hu.refs,'df-hu-'+sk+'-'+j),P1(hu.body),hu.extra&&hu.extra.map(p=>P1(p,'mut')),hu.lookFor&&co(S.check,hu.lookFor)))));
-
 const loadSet=k=>{try{const v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)?v:[]}catch(e){return[]}};
 const saveSet=(k,id,add)=>{const s=new Set(loadSet(k));add?s.add(id):s.delete(id);try{localStorage.setItem(k,JSON.stringify([...s]))}catch(e){}};
 const chkBox=(k,ik,cid,sv,onU)=>{const cb=h('input',{type:'checkbox',id:cid});cb.checked=sv.includes(ik);cb.onchange=()=>{saveSet(k,ik,cb.checked);if(onU)onU()};return cb};
-
 function qaBlk(list,sk,onU){
- if(!list||!list.length)return null;
- const k='rw-qa:'+D.meta.headSha,sv=loadSet(k);
- return h('div',{class:'sec-blk'},h('h3',{text:S.test}),h('ul',{class:'chk'},list.map((q,i)=>{const c='qa-'+sk+'-'+i;return h('li',null,chkBox(k,sk+':'+i,c,sv,onU),h('div',null,h('label',{for:c},rich(q))))})))}
-
+if(!list||!list.length)return null;
+const k='rw-qa:'+D.meta.headSha,sv=loadSet(k);
+return h('div',{class:'sec-blk'},h('h3',{text:S.test}),h('ul',{class:'chk'},list.map((q,i)=>{const c='qa-'+sk+'-'+i;return h('li',null,chkBox(k,sk+':'+i,c,sv,onU),h('div',null,h('label',{for:c},rich(q))))})))}
 function mkProg(tot,cntFn){
- const el=h('span',{class:'sl-prog',text:f(cntFn())+'/'+f(tot)});
- return{el,upd:()=>{el.textContent=f(cntFn())+'/'+f(tot)}}}
-
+const el=h('span',{class:'sl-prog',text:f(cntFn())+'/'+f(tot)});
+return{el,upd:()=>{el.textContent=f(cntFn())+'/'+f(tot)}}}
 function secCard({cls,id,bId,tit,body,storeKey,itemKey,defOpen,prog}){
- const sv=loadSet(storeKey),col=defOpen?sv.includes(itemKey):!sv.includes(itemKey);
- const bd=h('div',{class:'sl-body',id:bId},body);
- bd.hidden=col;
- const tog=h('button',{class:'sl-tog',type:'button','aria-expanded':String(!col),'aria-controls':bId},h('span',{class:'sl-tit'},tit),h('span',{class:'sl-ctl'},prog,icon('chev')));
- tog.onclick=()=>{const nx=!bd.hidden;bd.hidden=nx;tog.setAttribute('aria-expanded',String(!nx));saveSet(storeKey,itemKey,defOpen?nx:!nx)};
- return h('section',{class:'card '+cls,id},h('h2',{class:'sl-h'},tog),bd)}
-
+const sv=loadSet(storeKey),col=defOpen?sv.includes(itemKey):!sv.includes(itemKey);
+const bd=h('div',{class:'sl-body',id:bId},body);bd.hidden=col;
+const tog=h('button',{class:'sl-tog',type:'button','aria-expanded':String(!col),'aria-controls':bId},h('span',{class:'sl-tit'},tit),h('span',{class:'sl-ctl'},prog,icon('chev')));
+tog.onclick=()=>{const nx=!bd.hidden;bd.hidden=nx;tog.setAttribute('aria-expanded',String(!nx));saveSet(storeKey,itemKey,defOpen?nx:!nx)};
+return h('section',{class:'card '+cls,id},h('h2',{class:'sl-h'},tog),bd)}
 function ovBlk(ov){
- const u=L.toLowerCase().startsWith('fa')?S.files:(ov.skim&&ov.skim.length===1?S.file:S.files);
- return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+u+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}))))):null]})}
-
+const u=L.toLowerCase().startsWith('fa')?S.files:(ov.skim&&ov.skim.length===1?S.file:S.files);
+return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+u+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}))))):null]})}
 function slBlk(sl,idx){
- const fK='rw-files:'+D.meta.headSha,qK='rw-qa:'+D.meta.headSha,tot=sl.files.length+(sl.qa?sl.qa.length:0);
- const cnt=()=>{const fs=loadSet(fK),qs=loadSet(qK);return sl.files.filter((_,i)=>fs.includes(sl.id+':'+i)).length+(sl.qa||[]).filter((_,i)=>qs.includes(sl.id+':'+i)).length};
- const pg=mkProg(tot,cnt),fS=loadSet(fK);
- const fileUl=h('ul',{class:'chk'},sl.files.map((it,i)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i);return h('li',null,chkBox(fK,sl.id+':'+i,c,fS,pg.upd),h('div',null,h('div',{class:'role-row'},h('label',{for:c},h('strong',null,rich(it.role))),refPill(it),df.btn),P1(it.summary),df.body))}));
- return secCard({cls:'slice',id:'slice-'+sl.id,bId:'sl-body-'+sl.id,tit:[f(idx+1)+'. ',rich(sl.title)],storeKey:'rw-expanded:'+D.meta.headSha,itemKey:sl.id,defOpen:false,prog:pg.el,body:[sl.summary.map(p=>P1(p)),h('div',{class:'sec-blk'},h('h3',{text:S.filesSec}),fileUl),huBlk(sl.headsUp,'sl-'+sl.id),qaBlk(sl.qa,sl.id,pg.upd)]})}
-
+const fK='rw-files:'+D.meta.headSha,qK='rw-qa:'+D.meta.headSha,tot=sl.files.length+(sl.qa?sl.qa.length:0);
+const cnt=()=>{const fs=loadSet(fK),qs=loadSet(qK);return sl.files.filter((_,i)=>fs.includes(sl.id+':'+i)).length+(sl.qa||[]).filter((_,i)=>qs.includes(sl.id+':'+i)).length};
+const pg=mkProg(tot,cnt),fS=loadSet(fK);
+const fileUl=h('ul',{class:'chk'},sl.files.map((it,i)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i);return h('li',null,chkBox(fK,sl.id+':'+i,c,fS,pg.upd),h('div',null,h('div',{class:'role-row'},h('label',{for:c},h('strong',null,rich(it.role))),refPill(it),df.btn),P1(it.summary),df.body))}));
+return secCard({cls:'slice',id:'slice-'+sl.id,bId:'sl-body-'+sl.id,tit:[f(idx+1)+'. ',rich(sl.title)],storeKey:'rw-expanded:'+D.meta.headSha,itemKey:sl.id,defOpen:false,prog:pg.el,body:[sl.summary.map(p=>P1(p)),h('div',{class:'sec-blk'},h('h3',{text:S.filesSec}),fileUl),huBlk(sl.headsUp,'sl-'+sl.id),qaBlk(sl.qa,sl.id,pg.upd)]})}
 function ccBlk(cc){
- if(!cc)return null;
- const q=cc.qa||[],qK='rw-qa:'+D.meta.headSha;
- const pg=q.length?mkProg(q.length,()=>{const qs=loadSet(qK);return q.filter((_,i)=>qs.includes('cross-cutting:'+i)).length}):null;
- return secCard({cls:'cc',id:'cross-cutting',bId:'cc-body',tit:rich(cc.title||S.crossCutting),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'cross-cutting',defOpen:true,prog:pg&&pg.el,body:[huBlk(cc.headsUp,'cc'),qaBlk(cc.qa,'cross-cutting',pg&&pg.upd)]})}
-
+if(!cc)return null;
+const q=cc.qa||[],qK='rw-qa:'+D.meta.headSha;
+const pg=q.length?mkProg(q.length,()=>{const qs=loadSet(qK);return q.filter((_,i)=>qs.includes('cross-cutting:'+i)).length}):null;
+return secCard({cls:'cc',id:'cross-cutting',bId:'cc-body',tit:rich(cc.title||S.crossCutting),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'cross-cutting',defOpen:true,prog:pg&&pg.el,body:[huBlk(cc.headsUp,'cc'),qaBlk(cc.qa,'cross-cutting',pg&&pg.upd)]})}
 function themeCtl(){let cur=null;try{cur=localStorage.getItem('rw-theme')}catch(e){}
- const g=h('div',{class:'seg',role:'group','aria-label':S.theme});
- [['system',S.sys,'sys'],['light',S.light,'sun'],['dark',S.dark,'moon']].forEach(([v,l,ic])=>{const on=v==='system'?cur!=='light'&&cur!=='dark':cur===v,b=h('button',{type:'button','aria-pressed':String(on),'aria-label':l,title:l},icon(ic));b.onclick=()=>{try{v==='system'?localStorage.removeItem('rw-theme'):localStorage.setItem('rw-theme',v)}catch(e){}v==='system'?delete root.dataset.theme:root.dataset.theme=v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};g.append(b)});return g}
+const g=h('div',{class:'seg',role:'group','aria-label':S.theme});
+[['system',S.sys,'sys'],['light',S.light,'sun'],['dark',S.dark,'moon']].forEach(([v,l,ic])=>{const on=v==='system'?cur!=='light'&&cur!=='dark':cur===v,b=h('button',{type:'button','aria-pressed':String(on),'aria-label':l,title:l},icon(ic));b.onclick=()=>{try{v==='system'?localStorage.removeItem('rw-theme'):localStorage.setItem('rw-theme',v)}catch(e){}v==='system'?delete root.dataset.theme:root.dataset.theme=v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};g.append(b)});return g}
 function editorCtl(){const s=h('select',{class:'ed-sel','aria-label':S.editor}),opts=EDITORS.includes(curEd)?EDITORS:[curEd,...EDITORS];opts.forEach(e=>{const o=h('option',{value:e,text:ED_LABELS[e]||e});if(e===curEd)o.selected=true;s.append(o)});s.value=curEd;s.onchange=()=>{curEd=s.value;try{localStorage.setItem('rw-editor',curEd)}catch(e){}updLinks()};return s}
 function browserUrl(){const u=typeof location==='object'&&location.href||'';if(/^(https?|file):/i.test(u))return u;const mp=D&&D.meta&&D.meta.markdownPath;if(mp){const p=String(mp).replace(/\\/g,'/').replace(/\.md$/i,'.html');return'file://'+(p.startsWith('/')?'':'/')+p}return u||'#'}
 function browserCtl(){const u=browserUrl();return h('a',{class:'icon-btn',href:u,target:'_blank',rel:'noopener noreferrer',title:S.browser,'aria-label':S.browser,onclick:e=>{if(typeof window.open==='function'){e.preventDefault();let w=null;try{w=window.open(u,'_blank','noopener,noreferrer')}catch(_){}if(!w&&/^https?:/i.test(u))location.href=u.replace(/^https?:/i,'googlechrome:')}}},icon('open'))}
-
 const updIde=sc=>sc.querySelectorAll('.df-ide').forEach(a=>{const u=edUrl({path:a.getAttribute('data-path'),startLine:+a.getAttribute('data-start'),status:a.getAttribute('data-status')||undefined},curEd);a.hidden=!u;if(u)a.setAttribute('href',u);else a.removeAttribute('href')});
 function updLinks(){
- document.querySelectorAll('.ref-pill').forEach(p=>{
-  const r={path:p.getAttribute('data-path'),startLine:+p.getAttribute('data-start'),endLine:p.getAttribute('data-end')?+p.getAttribute('data-end'):undefined,status:p.getAttribute('data-status')||undefined};
-  const u=edUrl(r,curEd),oA=p.querySelector('a.rl'),oS=p.querySelector('span.rl'),d=shortLoc(r),t=loc(r);
-  const nw=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d);
-  if(oA)oA.replaceWith(nw);else if(oS)oS.replaceWith(nw);
- });
- updIde(document);
+document.querySelectorAll('.ref-pill').forEach(p=>{
+const r={path:p.getAttribute('data-path'),startLine:+p.getAttribute('data-start'),endLine:p.getAttribute('data-end')?+p.getAttribute('data-end'):undefined,status:p.getAttribute('data-status')||undefined};
+const u=edUrl(r,curEd),oA=p.querySelector('a.rl'),oS=p.querySelector('span.rl'),d=shortLoc(r),t=loc(r);
+const nw=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d);
+if(oA)oA.replaceWith(nw);else if(oS)oS.replaceWith(nw);
+});
+updIde(document);
 }
 
 const mount=(el,...ch)=>{if(el.replaceChildren)el.replaceChildren(...ch);else{while(el.firstChild)el.removeChild(el.firstChild);ch.flat(9).forEach(c=>{if(c!=null&&c!==false)el.append(typeof c==='string'?document.createTextNode(c):c)})}};
-const fail=m=>{setLang(D&&D.lang);mount(app,h('main',null,h('section',{class:'card'},h('div',{class:'sl-body'},h('h2',{text:S.invalid}),h('p',null,h('code',{dir:'ltr',text:String(m)}))))))};
+const fail=m=>{root.classList.remove('dv-split');setLang(D&&D.lang);mount(app,h('main',null,h('section',{class:'card'},h('div',{class:'sl-body'},h('h2',{text:S.invalid}),h('p',null,h('code',{dir:'ltr',text:String(m)}))))))};
 function build(){
- const m=D.meta;document.title=R?m.title.replace(/[→➔➜]|->/g,'←'):m.title;
- const uniq=new Set();
- D.slices.forEach(sl=>{sl.files.forEach(x=>uniq.add(x.path));(sl.headsUp||[]).forEach(hu=>(hu.refs||[]).forEach(r=>uniq.add(r.path)))});
- if(D.crossCutting)(D.crossCutting.headsUp||[]).forEach(hu=>(hu.refs||[]).forEach(r=>uniq.add(r.path)));
- CB={};uniq.forEach(p=>{const b=p.split('/').pop();CB[b]=(CB[b]||0)+1});
- const normEd=e=>e==='studio'?'android-studio':e;let sEd=null;try{sEd=localStorage.getItem('rw-editor')}catch(e){}const dEd=D.repo&&(D.repo.defaultEditor||D.repo.editor),pick=[sEd,dEd].map(normEd).find(e=>e&&VALID_ED.includes(e));if(pick)curEd=pick;
- const mdB=String(m.markdownPath||'').split('/').pop(),u=L.toLowerCase().startsWith('fa')?S.files:(m.stats.files===1?S.file:S.files);
- const top=h('header',{class:'hdr'},h('div',{class:'row'},h('h1',null,rich(m.title)),h('div',{class:'actions'},browserCtl(),editorCtl(),themeCtl())),h('div',{class:'branch'},h('span',{text:S.branch+': '}),h('code',{class:'tag',dir:'ltr',text:m.branch}),h('span',{class:'arr',text:R?'←':'→'}),h('code',{class:'tag',dir:'ltr',text:m.base})),h('div',{class:'meta-line'},h('span',null,f(m.stats.files)+' '+u+' · ',h('bdi',{dir:'ltr',class:'add',text:'+'+m.stats.added}),' / ',h('bdi',{dir:'ltr',class:'del',text:'−'+m.stats.removed})),h('span',{text:'·'}),h('code',{dir:'ltr',title:S.shaHint,text:m.headSha}),mdB?h('span',{text:'·'}):null,mdB?h('code',{dir:'ltr',title:m.markdownPath,text:mdB}):null));
- const mainEl=h('main',null,ovBlk(D.overview),D.slices.map((sl,i)=>slBlk(sl,i)),ccBlk(D.crossCutting));
- mount(app,top,mainEl)}
+const m=D.meta;document.title=R?m.title.replace(/[→➔➜]|->/g,'←'):m.title;
+const uniq=new Set();
+D.slices.forEach(sl=>{sl.files.forEach(x=>uniq.add(x.path));(sl.headsUp||[]).forEach(hu=>(hu.refs||[]).forEach(r=>uniq.add(r.path)))});
+if(D.crossCutting)(D.crossCutting.headsUp||[]).forEach(hu=>(hu.refs||[]).forEach(r=>uniq.add(r.path)));
+CB={};uniq.forEach(p=>{const b=p.split('/').pop();CB[b]=(CB[b]||0)+1});
+const normEd=e=>e==='studio'?'android-studio':e;let sEd=null;try{sEd=localStorage.getItem('rw-editor');dView=localStorage.getItem('rw-diff-view')==='split'?'split':'unified'}catch(e){}const dEd=D.repo&&(D.repo.defaultEditor||D.repo.editor),pick=[sEd,dEd].map(normEd).find(e=>e&&VALID_ED.includes(e));if(pick)curEd=pick;
+root.classList.toggle('dv-split',dView==='split');
+const mdB=String(m.markdownPath||'').split('/').pop(),u=L.toLowerCase().startsWith('fa')?S.files:(m.stats.files===1?S.file:S.files);
+const top=h('header',{class:'hdr'},h('div',{class:'row'},h('h1',null,rich(m.title)),h('div',{class:'actions'},browserCtl(),editorCtl(),diffViewSeg(),themeCtl())),h('div',{class:'branch'},h('span',{text:S.branch+': '}),h('code',{class:'tag',dir:'ltr',text:m.branch}),h('span',{class:'arr',text:R?'←':'→'}),h('code',{class:'tag',dir:'ltr',text:m.base})),h('div',{class:'meta-line'},h('span',null,f(m.stats.files)+' '+u+' · ',h('bdi',{dir:'ltr',class:'add',text:'+'+m.stats.added}),' / ',h('bdi',{dir:'ltr',class:'del',text:'−'+m.stats.removed})),h('span',{text:'·'}),h('code',{dir:'ltr',title:S.shaHint,text:m.headSha}),mdB?h('span',{text:'·'}):null,mdB?h('code',{dir:'ltr',title:m.markdownPath,text:mdB}):null));
+const mainEl=h('main',null,ovBlk(D.overview),D.slices.map((sl,i)=>slBlk(sl,i)),ccBlk(D.crossCutting));
+mount(app,top,mainEl)}
 let _sk=false;
 addEventListener('beforeprint',()=>{const d=document.querySelectorAll('details')[0];if(d){_sk=!!d.open;d.open=true}});
 addEventListener('afterprint',()=>{const d=document.querySelectorAll('details')[0];if(d&&!_sk)d.open=false});

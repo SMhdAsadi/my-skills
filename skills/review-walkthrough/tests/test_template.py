@@ -1600,6 +1600,168 @@ console.log('MOD_SYNTAX_OK');
         )
         self.assertIn("MOD_SYNTAX_OK", res.stdout)
 
+    def test_unified_split_diff_view_and_wide_layout_in_node(self):
+        html = TEMPLATE_PATH.read_text(encoding="utf-8")
+        css = re.search(r"<style>(.*?)</style>", html, re.DOTALL).group(1)
+        self.assertRegex(
+            css,
+            r"@media\(min-width:961px\)\{html\.dv-split \.wrap\{max-width:min\(1280px,calc\(100vw - 32px\)\)\}\}",
+        )
+        self.assertRegex(css, r"p\{[^}]*max-width:70ch")
+        self.assertIn(".df-spl{", css)
+        self.assertRegex(css, r"\.df-pane\{[^}]*overflow-x:auto")
+        self.assertIn("html.dv-split .wrap{max-width:780px}", css)
+        self.assertIn("rw-diff-view", html.split("</head>")[0])
+        self.assertNotIn("border-right", css)
+        self.assertNotIn("border-left", css)
+
+        script = extract_main_script(html)
+        payload = valid_v3_payload()
+        payload["lang"] = "fa"
+        payload["slices"][0]["files"] = [
+            {
+                "path": "src/auth/token.ts",
+                "startLine": 1,
+                "endLine": 25,
+                "role": "Token service",
+                "summary": "Handles refresh and eviction.",
+            }
+        ]
+        payload["slices"][0]["headsUp"] = [
+            {
+                "title": "Race condition check",
+                "body": "Ensure lock wraps retry.",
+                "refs": [{"path": "src/auth/token.ts", "startLine": 1, "endLine": 25}],
+            }
+        ]
+        payload["diffs"] = {
+            "src/auth/token.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 4,
+                        "newStart": 1,
+                        "newCount": 4,
+                        "header": "@@ -1,4 +1,4 @@",
+                        "lines": [
+                            {"t": " ", "c": "const lock = getLock();"},
+                            {"t": "-", "c": "const ttl = 1000;"},
+                            {"t": "+", "c": "const ttl = 5000;"},
+                            {"t": "-", "c": "legacyDrop();"},
+                            {"t": "+", "c": "auditLog();"},
+                            {"t": "+", "c": "emitMetric();"},
+                        ],
+                    }
+                ],
+            }
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+
+const rawScript = {json.dumps(script)};
+vm.runInNewContext(rawScript, sandbox);
+
+// 1. Default view is unified
+if (sandbox.document.documentElement.classList.contains('dv-split')) {{
+  throw new Error('Expected dv-split class to be absent in default unified mode');
+}}
+const hdrDvBtns = appEl.querySelector('.hdr').querySelectorAll('.dv-btn');
+if (hdrDvBtns.length !== 2) throw new Error('Expected 2 header diff view buttons, got ' + hdrDvBtns.length);
+if (hdrDvBtns[0].getAttribute('aria-pressed') !== 'true' || hdrDvBtns[1].getAttribute('aria-pressed') !== 'false') {{
+  throw new Error('Expected Unified active by default');
+}}
+
+// Open slice file diff and Heads Up ref diff in unified mode
+const fileLi = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
+fileLi.querySelector('.df-tog').onclick();
+const huTog = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.df-tog');
+huTog.onclick();
+
+const fileBody = fileLi.querySelector('.df-body');
+const huBody = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.df-body');
+if (fileBody.querySelector('.df-spl') || huBody.querySelector('.df-spl')) {{
+  throw new Error('Unified mode must not render .df-spl split panes');
+}}
+
+// 2. Click Split toggle inside file diff bar -> syncs header, Heads Up, localStorage, and html.dv-split
+const fileSplitBtn = fileBody.querySelectorAll('.dv-btn').find(b => b.getAttribute('data-dv') === 'split');
+if (!fileSplitBtn) throw new Error('Expected Split button inside diff toolbar');
+fileSplitBtn.onclick();
+
+if (storage.get('rw-diff-view') !== 'split') throw new Error('Expected localStorage rw-diff-view=split');
+if (!sandbox.document.documentElement.classList.contains('dv-split')) throw new Error('Expected html.dv-split active');
+const allDvBtns = appEl.querySelectorAll('.dv-btn');
+if (allDvBtns.some(b => b.getAttribute('aria-pressed') !== String(b.getAttribute('data-dv') === 'split'))) {{
+  throw new Error('Expected all Unified/Split controls to stay synced');
+}}
+
+// Both file diff and Heads Up diff switched to Split with LTR isolation
+const spl = fileBody.querySelector('.df-spl');
+if (!spl || spl.getAttribute('dir') !== 'ltr') throw new Error('Expected LTR .df-spl in file diff');
+if (!huBody.querySelector('.df-spl')) throw new Error('Expected Heads Up diff synced to Split view');
+
+// Verify 1:1 row alignment across old and new panes: hk, ctx, mod, del+emp, emp+add, emp+add (6 rows each)
+const oldPane = spl.querySelector('.df-pane.old');
+const newPane = spl.querySelector('.df-pane.new');
+const oRows = oldPane.querySelectorAll('.df-r');
+const nRows = newPane.querySelectorAll('.df-r');
+if (oRows.length !== 6 || nRows.length !== 6) {{
+  throw new Error('Expected 6 aligned rows per pane, got ' + oRows.length + ' vs ' + nRows.length);
+}}
+if (!oRows[0].className.includes('hk') || !nRows[0].className.includes('hk')) throw new Error('Row 0 must be hunk header on both sides');
+if (oRows[1].querySelector('.df-sg').textContent !== ' ' || nRows[1].querySelector('.df-sg').textContent !== ' ') throw new Error('Row 1 must be ctx on both sides');
+if (!oRows[2].className.includes('mod') || !nRows[2].className.includes('mod')) throw new Error('Row 2 must be paired mod on both sides');
+if (!oRows[2].querySelector('.df-hd') || !nRows[2].querySelector('.df-ha')) throw new Error('Row 2 must preserve intra-line highlights');
+if (!oRows[3].className.includes('del') || !nRows[3].className.includes('emp')) throw new Error('Row 3 must pair del with emp spacer');
+if (!oRows[4].className.includes('emp') || !nRows[4].className.includes('add')) throw new Error('Row 4 must pair emp spacer with add');
+if (!oRows[5].className.includes('emp') || !nRows[5].className.includes('add')) throw new Error('Row 5 must pair emp spacer with add');
+
+// 3. Reload simulation with rw-diff-view=split persisted
+const appEl2 = makeEl('div');
+appEl2.id = 'app';
+const sandbox2 = Object.assign({{}}, sandbox, {{
+  document: Object.assign({{}}, sandbox.document, {{
+    documentElement: makeEl('html'),
+    getElementById: (id) => id === 'walkthrough-data' ? dataEl : id === 'app' ? appEl2 : null,
+    querySelectorAll: (sel) => appEl2.querySelectorAll(sel),
+  }}),
+}});
+vm.runInNewContext(rawScript, sandbox2);
+
+if (!sandbox2.document.documentElement.classList.contains('dv-split')) {{
+  throw new Error('Expected html.dv-split restored from localStorage on reload');
+}}
+const fileLi2 = appEl2.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
+fileLi2.querySelector('.df-tog').onclick();
+if (!fileLi2.querySelector('.df-body').querySelector('.df-spl')) {{
+  throw new Error('Expected newly opened diff after reload to render in persisted Split mode');
+}}
+
+// Switch back to unified via header
+appEl2.querySelector('.hdr').querySelectorAll('.dv-btn')[0].onclick();
+if (storage.get('rw-diff-view') !== 'unified' || sandbox2.document.documentElement.classList.contains('dv-split')) {{
+  throw new Error('Expected switching back to unified to clear dv-split and persist preference');
+}}
+if (fileLi2.querySelector('.df-body').querySelector('.df-spl')) {{
+  throw new Error('Expected switching back to unified to re-render diff without .df-spl');
+}}
+
+console.log('SPLIT_VIEW_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node split-view check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("SPLIT_VIEW_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

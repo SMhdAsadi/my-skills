@@ -7,6 +7,17 @@ Each release is tagged `review-walkthrough-v<version>` and published on the [Rel
 
 ---
 
+## [4.3.0] - 2026-11-29
+
+### Added
+- **HTML `Inline Diff` Previews (HTML-only, Collapsed by Default):** `compile_walkthrough()` in `walkthrough_generator.py` now extracts a deduplicated `diffs` map from `git diff -U3 -M --no-color --no-ext-diff -c core.quotePath=false <base>...HEAD` (with `<base>` fallback) and injects it only into `review-walkthrough.html` (keeping `review-walkthrough.json` and `review-walkthrough.md` diff-free, skipping `overview.skim` and binary contents, and enforcing 400-line / 32 KB per-file and 300 KB total caps with IDE fallback notices).
+- **Slice `Files` & `Heads Up` Reference Toggles:** Every `Files` item and every `Heads Up` `.ref-pill` (in `Vertical Slices` and `Cross-Cutting`) includes a localized (`en` / `fa`), collapsed-by-default `Inline Diff` toggle that lazy-renders hunks scoped to `[startLine, endLine]` (old lines for `deleted` files) with `"Show full file diff"` / `"Show slice range"` / `"Show file diff"` controls and ephemeral open state.
+- **Modified-Line Pairing & Lightweight Syntax Highlighting (`walkthrough-template.html`):** Adjacent `-` and `+` lines in a hunk pair by similarity into modified lines (`~` gutter and `.df-hd` / `.df-ha` intra-line highlights), while unpaired lines remain `-` / `+`. A lightweight extension-aware lexical tokenizer highlights comments, strings/template literals, numbers, keywords, types, function calls, and markup tags using One Light and One Dark Pro `--sy-*` CSS variables via safe DOM text nodes (`< 42 KB` static template budget).
+- **Synced `Unified` / `Split` Diff View & Wide Desktop Layout:** Added a synced `Unified` / `Split` segmented control in the global `<header class="hdr">` and every `.df-bar` persisted in `localStorage["rw-diff-view"]` (defaulting to Unified, applied pre-paint in `<head>`). `Split` mode aligns `hk`, `ctx`, `del`, `add`, and `mod` rows across two side-by-side non-wrapping `dir="ltr"` panes and widens `.wrap` up to `min(1280px, calc(100vw - 32px))` on viewports `> 960px` while keeping prose paragraphs capped at `max-width: 70ch`.
+
+### Changed
+- **Documentation & Print Rules (`SKILL.md`, `references/html-walkthrough.md`, `references/review-rubric.md`, `README.md`):** Lifted the blanket HTML diff-hunk restriction while keeping `review-walkthrough.json`, `review-walkthrough.md`, and chat prose diff-free; updated `@media print` rules to hide diff controls and collapsed diffs while printing opened diffs cleanly and resetting `html.dv-split .wrap` to `780px`.
+
 ## [4.2.0] - 2026-11-26
 
 ### Added

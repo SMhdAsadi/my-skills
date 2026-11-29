@@ -122,7 +122,7 @@ The walkthrough is authored JSON-first (`review-walkthrough.json`, Schema v3), f
 
 ### 4c. Do Not Invent Structure the Walkthrough Doesn't Have
 - No severity levels, no `category` badges, no "must fix / should fix" labels, no ready-made fixes, no pass/fail verdicts. The walkthrough orients the reviewer; it does not judge.
-- No code snippets or diff hunks in the HTML. The reviewer reads real, untrimmed code in the IDE, and the editor links / copy buttons are the bridge to it.
+- No diff hunks or code snippets in `review-walkthrough.json`, `review-walkthrough.md`, or unsolicited chat prose. The compiled HTML companion embeds collapsed-by-default `Inline Diff` previews (scoped to each item's line range, with caps and IDE fallbacks) while keeping editor links and Copy Path as the bridge to full surrounding code in the IDE.
 - **Anchoring Rule:** Every `Heads Up` inside a `Vertical Slice` must carry at least one verifiable `file:line` ref (`refs.length >= 1`). Only `Cross-Cutting` `Heads Up` items may have an empty `refs` array when the risk spans multiple slices without a single anchor.
 
 ### 4d. Reading Files & Skim List

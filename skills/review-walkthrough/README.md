@@ -26,7 +26,8 @@ Interactive chat walkthroughs introduce problems of their own: turn-by-turn gati
 ## Key Features
 
 - **Vertical Slice Architecture**: Organizes changes by workflow or sub-change (`Vertical Slices`) rather than horizontal technical layers. Each slice pairs its own explanation, ordered reading files, line-anchored `Heads Up` notes, and practical `QA Check` scenarios right where they apply.
-- **Scrollable HTML Companion**: A self-contained, single-column scrollable HTML document (~25 KB) with a non-sticky top header and zero `position: fixed` bars or bottom footer. `Overview` and `Cross-Cutting` start expanded (manual collapse persisted in `rw-collapsed:<headSha>`), while `Vertical Slices` start collapsed as a compact scannable index (manual expansion persisted in `rw-expanded:<headSha>`). Full-header tap targets stick cleanly at the top while scrolling an open card, One Light / One Dark Pro themes adapt automatically, and printing resets headers to static and expands all sections.
+- **Scrollable HTML Companion**: A self-contained, single-column scrollable HTML document (< 42 KB) with a non-sticky top header and zero `position: fixed` bars or bottom footer. `Overview` and `Cross-Cutting` start expanded (manual collapse persisted in `rw-collapsed:<headSha>`), while `Vertical Slices` start collapsed as a compact scannable index (manual expansion persisted in `rw-expanded:<headSha>`). Full-header tap targets stick cleanly at the top while scrolling an open card, One Light / One Dark Pro themes adapt automatically, and printing resets headers to static and expands all sections.
+- **Collapsed-by-Default `Inline Diff` Previews**: Every `Files` item and `Heads Up` reference pill in the HTML companion can toggle a lazy, range-scoped `Inline Diff` right in place—with similarity-paired modified lines (`~` and intra-line highlights), lightweight extension-aware syntax highlighting, non-wrapping `dir="ltr"` scrolling, and a synced **Unified / Split** toggle (`rw-diff-view`) that widens the container up to `1280px` on desktop while keeping prose at `70ch`. Oversized (> 400 lines / 32 KB per file or 300 KB total) and binary files fall back cleanly to IDE deep links, while `review-walkthrough.json` and `review-walkthrough.md` stay diff-free.
 - **Multi-IDE & 1-Click Copy**: Deep links for **VS Code**, **Cursor**, **Windsurf**, **Zed**, **Android Studio**, **GoLand**, and **JetBrains** (`idea://`), selectable in the top header and remembered across sessions. Dedicated 1-click Copy Path buttons (`path:line`) next to every reference pill for terminal or custom editors.
 - **Full RTL & Persian Support**: Offline-first, lightweight font stack (`local("Vazirmatn")` + system UI fonts) scoped strictly to Persian (`lang="fa"`), direction-aware arrows (`←`), unified conversational prose across Markdown and HTML, and isolated Latin identifiers so paths and flags never scramble.
 - **Qualitative Anti-Fatigue Scaling**: No rigid numeric caps or filler items. Single-slice trivial diffs omit duplicate `Overview` prose; clean refactors omit empty `Heads Up` and `QA Check` sections; complex changes scale naturally.
@@ -66,7 +67,7 @@ How it works:
 
 - The skill authors `review-walkthrough.json` and invokes `scripts/build-walkthrough.py`, which validates the JSON against Schema v3, enriches git metadata and resolves paths against `git diff --name-only`, and compiles both `review-walkthrough.md` and `review-walkthrough.html`.
 - Editor links support VS Code, Cursor, Windsurf, Zed, Android Studio, GoLand, and JetBrains (`idea://`), constructed from `git rev-parse --show-toplevel`. Reviewers can switch editors using the header dropdown or click Copy Path for terminal workflows.
-- The template (`assets/walkthrough-template.html`) is ultra-lean (~25 KB) and completely self-contained. Base64 font bloat has been replaced with `local("Vazirmatn")` and native system font stacks.
+- The template (`assets/walkthrough-template.html`) is lean (< 42 KB) and completely self-contained. Base64 font bloat has been replaced with `local("Vazirmatn")` and native system font stacks.
 - The full spec (design tokens, wording and RTL rules, JSON Schema v3, editor links, verification) is in [`references/html-walkthrough.md`](references/html-walkthrough.md).
 
 ---
@@ -129,8 +130,8 @@ The skills CLI installs the default branch (latest) by default. To pin a specifi
 # Latest (tracks main)
 npx skills add SMhdAsadi/my-skills@review-walkthrough
 
-# Pinned to v4.1.0
-npx skills add https://github.com/SMhdAsadi/my-skills/tree/review-walkthrough-v4.1.0
+# Pinned to v4.3.0
+npx skills add https://github.com/SMhdAsadi/my-skills/tree/review-walkthrough-v4.3.0
 ```
 
 Note: in `owner/repo@review-walkthrough`, the `@` suffix selects the *skill*, not a version — version pinning is done via the tag URL above. The current version is also recorded in `SKILL.md` under `metadata.version` (informational, per the Agent Skills spec).
@@ -145,7 +146,7 @@ skills/review-walkthrough/
 ├── README.md                     # Human-facing documentation (this file)
 ├── CHANGELOG.md                  # Version history (Keep a Changelog)
 ├── assets/
-│   └── walkthrough-template.html # Lean static scrollable HTML companion template (~25 KB)
+│   └── walkthrough-template.html # Lean static scrollable HTML companion template (< 42 KB)
 ├── scripts/
 │   ├── build-walkthrough.py      # Forward generator: compiles JSON -> MD & HTML
 │   ├── build-html.py             # Backwards-compatible delegation shim

@@ -28,6 +28,8 @@ function makeEl(tag) {
     checked: false,
     disabled: false,
     hidden: false,
+    offsetHeight: 0,
+    getBoundingClientRect() { return this._rect || { top: 0, bottom: this.offsetHeight || 0 }; },
     classList: {
       _set: new Set(),
       add(c) { this._set.add(c); },
@@ -36,7 +38,7 @@ function makeEl(tag) {
       contains(c) { return this._set.has(c); }
     },
     dataset: {},
-    style: {},
+    style: { setProperty(k, v) { this[k] = String(v); } },
     setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
     removeAttribute(k) { delete this.attrs[k]; },
@@ -110,6 +112,8 @@ const dataEl = makeEl('script');
 dataEl.id = 'walkthrough-data';
 
 const storage = new Map();
+const _listeners = {};
+const _scrollCalls = [];
 const sandbox = {
   document: {
     documentElement: makeEl('html'),
@@ -129,10 +133,17 @@ const sandbox = {
   navigator: {},
   location: { hash: '' },
   history: { replaceState() {} },
-  addEventListener() {},
-  window: { scrollTo() {} },
+  addEventListener(ev, fn) { (_listeners[ev] = _listeners[ev] || []).push(fn); },
+  _emit(ev) { (_listeners[ev] || []).forEach(fn => fn()); },
+  scrollY: 0,
+  scrollTo(x, y) {
+    const top = typeof x === 'object' && x ? x.top : y;
+    sandbox.scrollY = top;
+    _scrollCalls.push(top);
+  },
+  window: { scrollTo(x, y) { sandbox.scrollTo(x, y); } },
   setTimeout: () => 0,
-  Error, Array, Object, String, Number, Boolean, Set, JSON, RegExp, Math, encodeURIComponent,
+  Error, Array, Object, String, Number, Boolean, Set, Map, JSON, RegExp, Math, encodeURIComponent,
 };
 """
 
@@ -225,8 +236,8 @@ class TestWalkthroughTemplate(unittest.TestCase):
         size_kb = len(self.content.encode("utf-8")) / 1024
         self.assertLess(
             size_kb,
-            42,
-            f"Template size is {size_kb:.1f} KB, expected < 42 KB without base64 bloat",
+            46,
+            f"Template size is {size_kb:.1f} KB, expected < 46 KB without base64 bloat",
         )
 
     def test_no_embedded_base64_or_external_cdns(self):
@@ -1761,6 +1772,157 @@ console.log('SPLIT_VIEW_OK');
             f"Node split-view check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("SPLIT_VIEW_OK", res.stdout)
+
+    def test_sticky_diff_bar_and_header_collapse_in_node(self):
+        css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
+        self.assertNotRegex(css, r"\.df-body\{[^}]*overflow\s*:\s*hidden")
+        self.assertRegex(css, r"\.df-body\{[^}]*overflow-x\s*:\s*clip")
+        self.assertRegex(css, r"\.df-bar\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*var\(--sl-h")
+        self.assertRegex(css, r"\.df-col\{")
+        pb = "\n".join(re.findall(r"@media print\{(.*)\}", css))
+        self.assertIn(".df-col", pb)
+
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"][0]["endLine"] = 10
+        payload["slices"][0]["headsUp"] = [
+            {
+                "title": "Race condition check",
+                "body": "Ensure lock wraps retry.",
+                "refs": [{"path": "src/auth/token.ts", "startLine": 1, "endLine": 10}],
+            }
+        ]
+        payload["diffs"] = {
+            "src/auth/token.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 3,
+                        "newStart": 1,
+                        "newCount": 3,
+                        "header": "@@ -1,3 +1,3 @@",
+                        "lines": [
+                            {"t": " ", "c": "const lock = getLock();"},
+                            {"t": "-", "c": "const ttl = 1000;"},
+                            {"t": "+", "c": "const ttl = 5000;"},
+                        ],
+                    },
+                    {
+                        "oldStart": 40,
+                        "oldCount": 2,
+                        "newStart": 40,
+                        "newCount": 2,
+                        "header": "@@ -40,2 +40,2 @@",
+                        "lines": [
+                            {"t": "-", "c": "oldCall();"},
+                            {"t": "+", "c": "newCall();"},
+                        ],
+                    },
+                ],
+            }
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+const slCard = appEl.querySelectorAll('.slice')[0];
+const slHdr = slCard.querySelector('.sl-h');
+const slTog = slCard.querySelector('.sl-tog');
+
+// 1. Expanding slice syncs --sl-h and resize updates it
+slHdr.offsetHeight = 72;
+slTog.onclick();
+if (slCard.style['--sl-h'] !== '72px') {{
+  throw new Error('Expected --sl-h=72px on slice open, got ' + slCard.style['--sl-h']);
+}}
+slHdr.offsetHeight = 84;
+sandbox._emit('resize');
+if (slCard.style['--sl-h'] !== '84px') {{
+  throw new Error('Expected --sl-h=84px on resize, got ' + slCard.style['--sl-h']);
+}}
+
+// 2. Open slice file diff -> .df-bar has .df-col collapse button + .actions
+const fileLi = slCard.querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
+const fileTog = fileLi.querySelector('.df-tog');
+const fileBody = fileLi.querySelector('.df-body');
+const anchorRow = fileLi.querySelector('.role-row');
+fileTog.onclick();
+
+const colBtn = fileBody.querySelector('.df-bar').querySelector('button.df-col');
+if (!colBtn) throw new Error('Expected button.df-col inside .df-bar');
+if (!textDump(colBtn).includes('src/auth/token.ts')) {{
+  throw new Error('Expected file path inside .df-col, got: ' + textDump(colBtn));
+}}
+
+// 3. Collapse while anchor row is still visible below .sl-h -> no scroll jump
+slHdr._rect = {{ top: 0, bottom: 84 }};
+anchorRow._rect = {{ top: 120, bottom: 148 }};
+sandbox.scrollY = 400;
+_scrollCalls.length = 0;
+colBtn.onclick();
+if (!fileBody.hidden || fileTog.getAttribute('aria-expanded') !== 'false') {{
+  throw new Error('Expected clicking .df-col to collapse file diff and reset aria-expanded');
+}}
+if (_scrollCalls.length !== 0) {{
+  throw new Error('Expected no scroll when anchor row is below .sl-h, got ' + JSON.stringify(_scrollCalls));
+}}
+
+// 4. Re-open, toggle full file diff and Split, verify --sl-h re-syncs, scroll past anchor, then collapse via .df-col
+fileTog.onclick();
+fileBody.querySelector('.df-btn').onclick();
+slHdr.offsetHeight = 68;
+fileBody.querySelectorAll('.dv-btn').find(b => b.getAttribute('data-dv') === 'split').onclick();
+if (slCard.style['--sl-h'] !== '68px') {{
+  throw new Error('Expected --sl-h=68px after Split layout switch, got ' + slCard.style['--sl-h']);
+}}
+const colBtnAfter = fileBody.querySelector('.df-bar').querySelector('button.df-col');
+if (!colBtnAfter) throw new Error('Expected .df-col to survive Show full file diff and Split switch');
+
+anchorRow._rect = {{ top: -300, bottom: -272 }};
+sandbox.scrollY = 1000;
+_scrollCalls.length = 0;
+colBtnAfter.onclick();
+if (!fileBody.hidden || fileTog.getAttribute('aria-expanded') !== 'false') {{
+  throw new Error('Expected .df-col collapse to work after full-diff and split toggles');
+}}
+if (_scrollCalls.length !== 1 || _scrollCalls[0] !== 608) {{
+  throw new Error('Expected scrollTo(608) to restore anchor below .sl-h, got ' + JSON.stringify(_scrollCalls));
+}}
+
+// 5. Heads Up ref diff collapses via .df-col and restores scroll when .ref-row scrolled above .sl-h
+const huItem = slCard.querySelectorAll('.hu-item')[0];
+const huRefRow = huItem.querySelector('.ref-row');
+const huTog = huRefRow.querySelector('.df-tog');
+const huBody = huItem.querySelector('.df-body');
+huTog.onclick();
+const huColBtn = huBody.querySelector('.df-bar').querySelector('button.df-col');
+if (!huColBtn) throw new Error('Expected .df-col in Heads Up diff panel');
+huRefRow._rect = {{ top: -150, bottom: -120 }};
+sandbox.scrollY = 800;
+_scrollCalls.length = 0;
+huColBtn.onclick();
+if (!huBody.hidden || huTog.getAttribute('aria-expanded') !== 'false') {{
+  throw new Error('Expected .df-col to collapse Heads Up diff and clear aria-expanded');
+}}
+if (_scrollCalls.length !== 1 || _scrollCalls[0] !== 558) {{
+  throw new Error('Expected scrollTo(558) for Heads Up anchor restore, got ' + JSON.stringify(_scrollCalls));
+}}
+
+console.log('STICKY_COLLAPSE_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node sticky/collapse check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("STICKY_COLLAPSE_OK", res.stdout)
 
 
 if __name__ == "__main__":

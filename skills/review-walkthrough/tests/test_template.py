@@ -14,6 +14,123 @@ def extract_main_script(html: str) -> str:
     return scripts[-1]
 
 
+NODE_DOM_PREAMBLE = """
+function makeEl(tag) {
+  const el = {
+    tagName: String(tag || 'DIV').toUpperCase(),
+    parentNode: null,
+    children: [],
+    attrs: {},
+    className: '',
+    textContent: '',
+    value: '',
+    selected: false,
+    checked: false,
+    disabled: false,
+    hidden: false,
+    classList: {
+      _set: new Set(),
+      add(c) { this._set.add(c); },
+      remove(c) { this._set.delete(c); },
+      toggle(c, f) { if (f === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); } else if (f) this._set.add(c); else this._set.delete(c); },
+      contains(c) { return this._set.has(c); }
+    },
+    dataset: {},
+    style: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n == null || n === false) continue;
+        const ch = typeof n === 'string' ? { nodeType: 3, textContent: n, parentNode: this } : n;
+        ch.parentNode = this;
+        this.children.push(ch);
+      }
+    },
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    },
+    replaceWith(n) {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) {
+        n.parentNode = this.parentNode;
+        this.parentNode.children[idx] = n;
+        this.parentNode = null;
+      }
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const match = (c) => {
+        const cls = (c.className || '').split(/\\s+/);
+        if (sel.startsWith('.')) return sel.slice(1).split('.').every(k => cls.includes(k));
+        const dotIdx = sel.indexOf('.');
+        if (dotIdx > 0) {
+          return c.tagName.toLowerCase() === sel.slice(0, dotIdx) && sel.slice(dotIdx + 1).split('.').every(k => cls.includes(k));
+        }
+        return sel === c.tagName.toLowerCase();
+      };
+      const walk = (node) => {
+        if (!node || !node.children) return;
+        for (const c of node.children) {
+          if (c.tagName) {
+            if (match(c)) {
+              out.push(c);
+            }
+            walk(c);
+          }
+        }
+      };
+      walk(this);
+      return out;
+    },
+    addEventListener() {},
+  };
+  return el;
+}
+
+const textDump = (node) => {
+  if (!node) return '';
+  if (node.nodeType === 3) return node.textContent || '';
+  return (node.textContent || '') + ' ' + (node.children || []).map(textDump).join(' ');
+};
+
+const appEl = makeEl('div');
+appEl.id = 'app';
+const dataEl = makeEl('script');
+dataEl.id = 'walkthrough-data';
+
+const storage = new Map();
+const sandbox = {
+  document: {
+    documentElement: makeEl('html'),
+    body: makeEl('body'),
+    title: '',
+    getElementById(id) { return id === 'walkthrough-data' ? dataEl : id === 'app' ? appEl : null; },
+    createElement: (t) => makeEl(t),
+    createElementNS: (_ns, t) => makeEl(t),
+    createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+    querySelectorAll: (sel) => appEl.querySelectorAll(sel),
+  },
+  localStorage: {
+    getItem: (k) => storage.has(k) ? storage.get(k) : null,
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+  },
+  navigator: {},
+  location: { hash: '' },
+  history: { replaceState() {} },
+  addEventListener() {},
+  window: { scrollTo() {} },
+  setTimeout: () => 0,
+  Error, Array, Object, String, Number, Boolean, Set, JSON, RegExp, Math, encodeURIComponent,
+};
+"""
+
+
 def valid_v3_payload():
     return {
         "schemaVersion": 3,
@@ -102,8 +219,8 @@ class TestWalkthroughTemplate(unittest.TestCase):
         size_kb = len(self.content.encode("utf-8")) / 1024
         self.assertLess(
             size_kb,
-            28,
-            f"Template size is {size_kb:.1f} KB, expected < 28 KB without base64 bloat",
+            42,
+            f"Template size is {size_kb:.1f} KB, expected < 42 KB without base64 bloat",
         )
 
     def test_no_embedded_base64_or_external_cdns(self):
@@ -223,115 +340,8 @@ class TestWalkthroughTemplate(unittest.TestCase):
 const vm = require('vm');
 const valid = {json.dumps(valid)};
 const minimal = {json.dumps(minimal)};
-
-function makeEl(tag) {{
-  const el = {{
-    tagName: String(tag || 'DIV').toUpperCase(),
-    parentNode: null,
-    children: [],
-    attrs: {{}},
-    className: '',
-    textContent: '',
-    value: '',
-    selected: false,
-    checked: false,
-    disabled: false,
-    hidden: false,
-    classList: {{
-      _set: new Set(),
-      add(c) {{ this._set.add(c); }},
-      remove(c) {{ this._set.delete(c); }},
-      toggle(c, f) {{ if (f === undefined) {{ if (this._set.has(c)) this._set.delete(c); else this._set.add(c); }} else if (f) this._set.add(c); else this._set.delete(c); }},
-      contains(c) {{ return this._set.has(c); }}
-    }},
-    dataset: {{}},
-    style: {{}},
-    setAttribute(k, v) {{ this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }},
-    getAttribute(k) {{ return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }},
-    removeAttribute(k) {{ delete this.attrs[k]; }},
-    append(...nodes) {{
-      for (const n of nodes) {{
-        if (n == null || n === false) continue;
-        const ch = typeof n === 'string' ? {{ nodeType: 3, textContent: n, parentNode: this }} : n;
-        ch.parentNode = this;
-        this.children.push(ch);
-      }}
-    }},
-    replaceChildren(...nodes) {{
-      this.children = [];
-      this.append(...nodes);
-    }},
-    replaceWith(n) {{
-      if (!this.parentNode) return;
-      const idx = this.parentNode.children.indexOf(this);
-      if (idx >= 0) {{
-        n.parentNode = this.parentNode;
-        this.parentNode.children[idx] = n;
-        this.parentNode = null;
-      }}
-    }},
-    querySelector(sel) {{ return this.querySelectorAll(sel)[0] || null; }},
-    querySelectorAll(sel) {{
-      const out = [];
-      const match = (c) => {{
-        const cls = (c.className || '').split(/\\s+/);
-        if (sel.startsWith('.')) return sel.slice(1).split('.').every(k => cls.includes(k));
-        const dotIdx = sel.indexOf('.');
-        if (dotIdx > 0) {{
-          return c.tagName.toLowerCase() === sel.slice(0, dotIdx) && sel.slice(dotIdx + 1).split('.').every(k => cls.includes(k));
-        }}
-        return sel === c.tagName.toLowerCase();
-      }};
-      const walk = (node) => {{
-        if (!node || !node.children) return;
-        for (const c of node.children) {{
-          if (c.tagName) {{
-            if (match(c)) {{
-              out.push(c);
-            }}
-            walk(c);
-          }}
-        }}
-      }};
-      walk(this);
-      return out;
-    }},
-    addEventListener() {{}},
-  }};
-  return el;
-}}
-
-const appEl = makeEl('div');
-appEl.id = 'app';
-const dataEl = makeEl('script');
-dataEl.id = 'walkthrough-data';
+{NODE_DOM_PREAMBLE}
 dataEl.textContent = JSON.stringify(valid);
-
-const storage = new Map();
-const sandbox = {{
-  document: {{
-    documentElement: makeEl('html'),
-    body: makeEl('body'),
-    title: '',
-    getElementById(id) {{ return id === 'walkthrough-data' ? dataEl : id === 'app' ? appEl : null; }},
-    createElement: (t) => makeEl(t),
-    createElementNS: (_ns, t) => makeEl(t),
-    createTextNode: (t) => ({{ nodeType: 3, textContent: String(t) }}),
-    querySelectorAll: (sel) => appEl.querySelectorAll(sel),
-  }},
-  localStorage: {{
-    getItem: (k) => storage.has(k) ? storage.get(k) : null,
-    setItem: (k, v) => storage.set(k, String(v)),
-    removeItem: (k) => storage.delete(k),
-  }},
-  navigator: {{}},
-  location: {{ hash: '' }},
-  history: {{ replaceState() {{}} }},
-  addEventListener() {{}},
-  window: {{ scrollTo() {{}} }},
-  setTimeout: () => 0,
-  Error, Array, Object, String, Number, Boolean, Set, JSON, RegExp, Math, encodeURIComponent,
-}};
 
 // Expose check and build for direct assertions by appending to a patched script copy
 const rawScript = {json.dumps(script)};
@@ -374,11 +384,6 @@ expectFail('empty markdownPath', d => {{ d.meta.markdownPath = ''; }});
 expectFail('empty defaultEditor', d => {{ d.repo.defaultEditor = ''; }});
 
 // 3. Verify rendered DOM structure in appEl (no footer, has header, overview, slices, crossCutting)
-const textDump = (node) => {{
-  if (!node) return '';
-  if (node.nodeType === 3) return node.textContent || '';
-  return (node.textContent || '') + ' ' + (node.children || []).map(textDump).join(' ');
-}};
 const tags = [];
 const collectTags = (node) => {{
   if (!node || !node.children) return;
@@ -879,6 +884,273 @@ console.log('NODE_TEMPLATE_OK');
             f"Node template check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("NODE_TEMPLATE_OK", res.stdout)
+
+    def test_inline_diff_slice_files_runtime_in_node(self):
+        css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
+        self.assertRegex(css, r"\.df-scroll\{[^}]*overflow-x\s*:\s*auto")
+        self.assertRegex(css, r"\.df-tbl\{[^}]*white-space\s*:\s*pre")
+        print_blocks = re.findall(r"@media print\{(.*)\}", css)
+        pb = "\n".join(print_blocks)
+        self.assertIn(".df-tog", pb)
+        self.assertIn(".df-btn", pb)
+        self.assertIn(".df-body[hidden]{display:none!important}", pb)
+
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"].extend(
+            [
+                {
+                    "role": "Context-only item",
+                    "path": "src/auth/context.ts",
+                    "startLine": 10,
+                    "endLine": 20,
+                    "status": "modified",
+                    "summary": "Points at unchanged lines.",
+                },
+                {
+                    "role": "Deleted helper",
+                    "path": "src/auth/old.ts",
+                    "startLine": 1,
+                    "endLine": 3,
+                    "status": "deleted",
+                    "summary": "Removed legacy helper.",
+                },
+                {
+                    "role": "Large bundle",
+                    "path": "dist/app.js",
+                    "startLine": 1,
+                    "status": "modified",
+                    "summary": "Oversized output.",
+                },
+                {
+                    "role": "Logo image",
+                    "path": "assets/logo.png",
+                    "startLine": 1,
+                    "status": "modified",
+                    "summary": "Updated PNG.",
+                },
+            ]
+        )
+        payload["diffs"] = {
+            "src/auth/token.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 40,
+                        "oldCount": 3,
+                        "newStart": 40,
+                        "newCount": 4,
+                        "header": "@@ -40,3 +40,4 @@ function refresh()",
+                        "lines": [
+                            {"t": " ", "c": "const lock = getLock();"},
+                            {"t": "-", "c": "if (busy) return;"},
+                            {"t": "+", "c": "if (busy && !force) return;"},
+                            {"t": "+", "c": "await lock.acquire();"},
+                        ],
+                    },
+                    {
+                        "oldStart": 95,
+                        "oldCount": 3,
+                        "newStart": 96,
+                        "newCount": 3,
+                        "header": "@@ -95,3 +96,3 @@ function evict()",
+                        "lines": [
+                            {"t": " ", "c": "cache.clear();"},
+                            {"t": "-", "c": "emit('clear');"},
+                            {"t": "+", "c": "emit('evict');"},
+                        ],
+                    },
+                ],
+            },
+            "src/auth/context.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 60,
+                        "oldCount": 2,
+                        "newStart": 60,
+                        "newCount": 2,
+                        "header": "@@ -60,2 +60,2 @@",
+                        "lines": [
+                            {"t": "-", "c": "const x = 1;"},
+                            {"t": "+", "c": "const x = 2;"},
+                        ],
+                    }
+                ],
+            },
+            "src/auth/old.ts": {
+                "status": "deleted",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 0,
+                        "newCount": 0,
+                        "header": "@@ -1,2 +0,0 @@",
+                        "lines": [
+                            {"t": "-", "c": "export const legacy = 1;"},
+                            {"t": "-", "c": "export const legacy2 = 2;"},
+                        ],
+                    }
+                ],
+            },
+            "dist/app.js": {
+                "status": "modified",
+                "truncated": True,
+                "reason": "too_large",
+                "hunks": [],
+            },
+            "assets/logo.png": {
+                "status": "modified",
+                "binary": True,
+                "hunks": [],
+            },
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+
+const rawScript = {json.dumps(script)};
+vm.runInNewContext(rawScript, sandbox);
+
+const slices = appEl.querySelectorAll('.slice');
+const s1Files = slices[0].querySelectorAll('ul.chk')[0].querySelectorAll('li');
+if (s1Files.length !== 5) throw new Error('Expected 5 file items in slice 1');
+
+// 1. Collapsed by default & lazy DOM rendering
+const f0Tog = s1Files[0].querySelector('.df-tog');
+const f0Body = s1Files[0].querySelector('.df-body');
+if (!f0Tog || !f0Body) throw new Error('Slice file item missing .df-tog or .df-body');
+if (f0Tog.getAttribute('aria-expanded') !== 'false' || f0Body.hidden !== true) {{
+  throw new Error('Inline Diff must start collapsed');
+}}
+if (f0Body.children.length !== 0) {{
+  throw new Error('Inline Diff DOM must be lazily built (empty when collapsed)');
+}}
+
+// 2. Opening file 0 scopes to [1, 80] and excludes hunk at 96; Show full file diff expands it
+f0Tog.onclick();
+if (f0Tog.getAttribute('aria-expanded') !== 'true' || f0Body.hidden !== false) {{
+  throw new Error('Inline Diff did not expand on click');
+}}
+const f0Scroll = f0Body.querySelector('.df-scroll');
+if (!f0Scroll || f0Scroll.getAttribute('dir') !== 'ltr') {{
+  throw new Error('Diff scroll container must enforce dir=ltr');
+}}
+const f0TextScoped = textDump(f0Body);
+if (!f0TextScoped.includes('if (busy && !force) return;') || f0TextScoped.includes("emit('evict');")) {{
+  throw new Error('Scoped diff did not filter hunks to [1, 80]: ' + f0TextScoped);
+}}
+const fullBtn = f0Body.querySelector('.df-btn');
+if (!fullBtn || !fullBtn.textContent.includes('Show full file diff')) {{
+  throw new Error('Expected Show full file diff button when outside hunks exist');
+}}
+fullBtn.onclick();
+const f0TextFull = textDump(f0Body);
+if (!f0TextFull.includes("emit('evict');")) {{
+  throw new Error('Show full file diff did not reveal outside hunk');
+}}
+
+// 3. Slice 2 same-file item scopes to [90, 120] and shows only hunk 96
+const s2File0 = slices[1].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
+s2File0.querySelector('.df-tog').onclick();
+const s2Text = textDump(s2File0.querySelector('.df-body'));
+if (!s2Text.includes("emit('evict');") || s2Text.includes('if (busy && !force) return;')) {{
+  throw new Error('Slice 2 file did not scope to [90, 120]: ' + s2Text);
+}}
+
+// 4. Context-only range shows No changed lines in this range + Show file diff
+const ctxItem = s1Files[1];
+ctxItem.querySelector('.df-tog').onclick();
+const ctxBody = ctxItem.querySelector('.df-body');
+if (!textDump(ctxBody).includes('No changed lines in this range')) {{
+  throw new Error('Expected empty-range notice');
+}}
+const showFileBtn = ctxBody.querySelector('.df-btn');
+if (!showFileBtn || !showFileBtn.textContent.includes('Show file diff')) {{
+  throw new Error('Expected Show file diff button');
+}}
+showFileBtn.onclick();
+if (!textDump(ctxBody).includes('const x = 2;')) {{
+  throw new Error('Show file diff did not render file hunks');
+}}
+
+// 5. Deleted file scopes against old lines and renders '-' lines
+const delItem = s1Files[2];
+delItem.querySelector('.df-tog').onclick();
+const delText = textDump(delItem.querySelector('.df-body'));
+if (!delText.includes('export const legacy = 1;')) {{
+  throw new Error('Deleted file diff did not render old lines: ' + delText);
+}}
+
+// 6. Truncated & Binary fallback notices + editor switcher updates .df-ide
+const largeItem = s1Files[3];
+largeItem.querySelector('.df-tog').onclick();
+if (!textDump(largeItem.querySelector('.df-body')).includes('Too large for inline preview')) {{
+  throw new Error('Expected oversized notice');
+}}
+const largeIde = largeItem.querySelector('.df-ide');
+if (!largeIde || !String(largeIde.getAttribute('href') || '').startsWith('vscode://')) {{
+  throw new Error('Expected vscode:// IDE fallback link');
+}}
+const edSel = appEl.querySelector('.ed-sel');
+edSel.value = 'copy';
+edSel.onchange();
+if (!largeIde.hidden || largeIde.getAttribute('href') !== null) {{
+  throw new Error('Expected .df-ide link hidden & href cleared when editor is copy');
+}}
+edSel.value = 'cursor';
+edSel.onchange();
+if (largeIde.hidden || !String(largeIde.getAttribute('href') || '').startsWith('cursor://')) {{
+  throw new Error('Expected .df-ide link restored for cursor');
+}}
+const binItem = s1Files[4];
+binItem.querySelector('.df-tog').onclick();
+if (!textDump(binItem.querySelector('.df-body')).includes('Binary file')) {{
+  throw new Error('Expected binary file notice');
+}}
+
+// 7. Ephemeral open state resets to collapsed on reload
+appEl.children = [];
+vm.runInNewContext(rawScript, sandbox);
+const reloadedFirstTog = appEl.querySelectorAll('.slice')[0].querySelector('.df-tog');
+const reloadedFirstBody = appEl.querySelectorAll('.slice')[0].querySelector('.df-body');
+if (reloadedFirstTog.getAttribute('aria-expanded') !== 'false' || reloadedFirstBody.hidden !== true || reloadedFirstBody.children.length !== 0) {{
+  throw new Error('Inline Diff state must reset to collapsed on reload');
+}}
+
+// 8. RTL localization & dir=ltr isolation on diff frame
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext(rawScript, sandbox);
+const faFile0 = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
+const faTog = faFile0.querySelector('.df-tog');
+faTog.onclick();
+const faBody = faFile0.querySelector('.df-body');
+if (faBody.querySelector('.df-scroll').getAttribute('dir') !== 'ltr') {{
+  throw new Error('RTL walkthrough diff scroll container must stay dir=ltr');
+}}
+if (faTog.textContent === 'Inline Diff') {{
+  throw new Error('Expected localized Persian label on diff toggle button');
+}}
+
+console.log('INLINE_DIFF_SLICE_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node inline diff check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("INLINE_DIFF_SLICE_OK", res.stdout)
 
 
 if __name__ == "__main__":

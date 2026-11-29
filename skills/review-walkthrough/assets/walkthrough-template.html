@@ -94,8 +94,31 @@ details.skim li{margin-bottom:4px}
 html[dir=rtl] .sl-tog[aria-expanded=false] svg{transform:rotate(90deg)}
 .sl-body{padding:18px 24px 24px}
 .sl-body[hidden]{display:none}
+.df-tog{display:inline-flex;align-items:center;gap:4px;background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font:600 12px/1.4 var(--font);color:var(--text-muted);cursor:pointer}
+.df-tog:hover{color:var(--text)}
+.df-tog[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+.df-body{margin:8px 0 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);overflow:hidden}
+.df-body[hidden]{display:none}
+.df-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--code-bg);border-bottom:1px solid var(--border);font:12px/1.4 var(--font);color:var(--text-muted)}
+.df-btn{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font:600 12px/1.4 var(--font);color:var(--accent);cursor:pointer}
+.df-btn:hover{border-color:var(--accent)}
+.df-scroll{overflow-x:auto;direction:ltr;unicode-bidi:isolate;background:var(--surface)}
+.df-tbl{display:table;width:100%;border-collapse:collapse;font:12.5px/1.55 var(--mono);white-space:pre;color:var(--text)}
+.df-r{display:table-row}
+.df-r.add{background:rgba(80,161,79,.12)}
+.df-r.del{background:rgba(228,86,73,.12)}
+.df-r.hk{background:var(--code-bg);color:var(--text-muted)}
+.df-ln,.df-sg,.df-cd{display:table-cell;padding:0 6px;vertical-align:top}
+.df-ln{width:1%;min-width:34px;text-align:right;color:var(--text-muted);user-select:none;border-inline-end:1px solid var(--border)}
+.df-sg{width:1%;min-width:16px;text-align:center;user-select:none;color:var(--text-muted)}
+.df-r.add .df-sg{color:var(--add)}
+.df-r.del .df-sg{color:var(--del)}
+.df-cd{white-space:pre;padding-inline:8px}
+.df-msg{padding:10px 12px;font:13px/1.5 var(--font);color:var(--text-2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.df-ide{color:var(--accent);font:600 12px/1.4 var(--font);text-decoration:none}
+.df-ide:hover{text-decoration:underline}
 svg{flex:none}
-@media print{.seg,.ed-sel,.icon-btn,.cp-btn,.sl-tog svg{display:none!important}.sl-h{position:static;border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}.sl-body[hidden]{display:block!important}.card{margin-bottom:16px}.hu-item,.co,ul.chk li{break-inside:avoid}h1,h2,h3,h4,.sl-h{break-after:avoid}}
+@media print{.seg,.ed-sel,.icon-btn,.cp-btn,.sl-tog svg{display:none!important}.df-tog,.df-bar,.df-btn{display:none!important}.df-body[hidden]{display:none!important}.sl-h{position:static;border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}.sl-body[hidden]{display:block!important}.card{margin-bottom:16px}.hu-item,.co,ul.chk li{break-inside:avoid}h1,h2,h3,h4,.sl-h{break-after:avoid}}
 </style>
 </head>
 <body>
@@ -108,8 +131,8 @@ const EDITORS=['vscode','cursor','windsurf','zed','android-studio','goland','ide
 const VALID_ED=['vscode','vscode-insiders','cursor','windsurf','vscodium','zed','idea','goland','android-studio','studio','webstorm','pycharm','copy'];
 const ED_LABELS={vscode:'VS Code','vscode-insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',zed:'Zed','android-studio':'Android Studio',goland:'GoLand',webstorm:'WebStorm',pycharm:'PyCharm',idea:'JetBrains',copy:'Copy Only'};
 const I={
-en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Files',skim:'Skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',browser:'Open in browser',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale'},
-fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌ها',skim:'بررسی گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',browser:'باز کردن در مرورگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند'}
+en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Files',skim:'Skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',browser:'Open in browser',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE'},
+fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌ها',skim:'بررسی گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',browser:'باز کردن در مرورگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE'}
 };
 
 const P={open:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',sys:'M4 5h16v10H4zM9 19h6M12 15v4',sun:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 13A8 8 0 0 1 11 4a8 8 0 1 0 9 9z',copy:'M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2zM4 8H2v12a2 2 0 0 0 2 2h12v-2H4V8z',chev:'M6 9l6 6 6-6'};
@@ -149,6 +172,37 @@ function edUrl(r,ed){const o=D.repo||{};if(!o.root||r.status==='deleted'||ed==='
 function cpText(t,btn){const ok=()=>{btn.classList.add('done');btn.title=S.copied||'Copied!';setTimeout(()=>{btn.classList.remove('done');btn.title=S.copy+': '+t},1500)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>{});else{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}
 function refPill(r){const t=loc(r),d=shortLoc(r),u=edUrl(r,curEd),dot=r.status==='added'?h('span',{class:'std add',title:S.added}):r.status==='deleted'?h('span',{class:'std del',title:S.deleted}):null,link=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d),cp=h('button',{class:'cp-btn',type:'button',title:S.copy+': '+t,'aria-label':S.copy+': '+t,onclick:e=>{e.stopPropagation();cpText(t,cp)}},icon('copy'));return h('div',{class:'ref-pill','data-path':r.path,'data-start':r.startLine,'data-end':r.endLine||'','data-status':r.status||null},dot,link,cp,r.status==='deleted'?h('span',{class:'mut',text:S.deleted}):null)}
 
+const hunkHits=(hk,r,isDel)=>{const s=r.startLine,e=r.endLine||s,hs=isDel?hk.oldStart:hk.newStart,hl=isDel?(hk.oldCount||0):(hk.newCount||0);return hl===0?(hs>=s&&hs<=e):(hs<=e&&hs+hl-1>=s)};
+function renderDiff(body,r,showAll){
+ const ent=D.diffs&&D.diffs[r.path];
+ const ide=()=>{const u=edUrl(r,curEd);return u?h('a',{class:'df-ide',href:u,'data-path':r.path,'data-start':r.startLine,'data-status':r.status||'',text:S.openIde}):null};
+ const msg=(txt,btn)=>mount(body,h('div',{class:'df-msg'},h('span',{text:txt}),h('span',{class:'actions'},btn,ide())));
+ if(!ent)return msg(S.noDiff);
+ if(ent.binary)return msg(S.binDiff);
+ if(ent.truncated)return msg(S.tooLarge);
+ const hks=ent.hunks||[];
+ if(!hks.length)return msg((ent.renamedFrom?S.renamedFrom+' '+ent.renamedFrom+' · ':'')+S.noChanges);
+ const isDel=(ent.status||r.status)==='deleted',scoped=hks.filter(hk=>hunkHits(hk,r,isDel)),list=showAll?hks:scoped,hasOut=scoped.length<hks.length;
+ if(!showAll&&!scoped.length)return msg(S.noRangeDiff,h('button',{class:'df-btn',type:'button',text:S.showFileDiff,onclick:()=>renderDiff(body,r,true)}));
+ const bar=(ent.renamedFrom||hasOut||showAll)?h('div',{class:'df-bar'},h('span',{text:ent.renamedFrom?S.renamedFrom+': '+ent.renamedFrom:(showAll?r.path:loc(r))}),hasOut?h('button',{class:'df-btn',type:'button',text:showAll?S.scopedDiff:S.fullDiff,onclick:()=>renderDiff(body,r,!showAll)}):null):null;
+ const rows=[];
+ list.forEach(hk=>{
+  rows.push(h('div',{class:'df-r hk'},h('span',{class:'df-ln',text:'...'}),h('span',{class:'df-ln',text:'...'}),h('span',{class:'df-sg',text:'@@'}),h('span',{class:'df-cd',text:hk.header})));
+  let o=hk.oldStart,n=hk.newStart;
+  (hk.lines||[]).forEach(ln=>{
+   const t=ln.t,ol=t==='+'?'':String(o++),nl=t==='-'?'':String(n++),cls=t==='+'?'add':t==='-'?'del':'';
+   rows.push(h('div',{class:'df-r '+cls},h('span',{class:'df-ln',text:ol}),h('span',{class:'df-ln',text:nl}),h('span',{class:'df-sg',text:t}),h('span',{class:'df-cd',text:ln.c})));
+  });
+ });
+ mount(body,bar,h('div',{class:'df-scroll',dir:'ltr'},h('div',{class:'df-tbl'},rows)));
+}
+function diffCtl(r,id){
+ let open=false,built=false;
+ const body=h('div',{class:'df-body',id});body.hidden=true;
+ const btn=h('button',{class:'df-tog',type:'button','aria-expanded':'false','aria-controls':id,text:S.diff,onclick:()=>{open=!open;btn.setAttribute('aria-expanded',String(open));body.hidden=!open;if(open&&!built){built=true;renderDiff(body,r,false)}}});
+ return{btn,body};
+}
+
 const P1=(t,c)=>h('p',{class:c},rich(t)),co=(l,t,c)=>h('div',{class:'co '+(c||'')},h('strong',{text:l}),P1(t));
 const huBlk=list=>!list||!list.length?null:h('div',{class:'sec-blk'},h('h3',{text:S.headsUp}),h('div',{class:'hu-list'},list.map(hu=>h('div',{class:'hu-item'},h('div',{class:'hu-head'},h('span',{class:'dot'}),h('h4',null,rich(hu.title))),hu.refs&&hu.refs.length?h('div',{class:'ref-row'},hu.refs.map(refPill)):null,P1(hu.body),hu.extra&&hu.extra.map(p=>P1(p,'mut')),hu.lookFor&&co(S.check,hu.lookFor)))));
 
@@ -181,7 +235,7 @@ function slBlk(sl,idx){
  const fK='rw-files:'+D.meta.headSha,qK='rw-qa:'+D.meta.headSha,tot=sl.files.length+(sl.qa?sl.qa.length:0);
  const cnt=()=>{const fs=loadSet(fK),qs=loadSet(qK);return sl.files.filter((_,i)=>fs.includes(sl.id+':'+i)).length+(sl.qa||[]).filter((_,i)=>qs.includes(sl.id+':'+i)).length};
  const pg=mkProg(tot,cnt),fS=loadSet(fK);
- const fileUl=h('ul',{class:'chk'},sl.files.map((it,i)=>{const c='f-'+sl.id+'-'+i;return h('li',null,chkBox(fK,sl.id+':'+i,c,fS,pg.upd),h('div',null,h('div',{class:'role-row'},h('label',{for:c},h('strong',null,rich(it.role))),refPill(it)),P1(it.summary)))}));
+ const fileUl=h('ul',{class:'chk'},sl.files.map((it,i)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i);return h('li',null,chkBox(fK,sl.id+':'+i,c,fS,pg.upd),h('div',null,h('div',{class:'role-row'},h('label',{for:c},h('strong',null,rich(it.role))),refPill(it),df.btn),P1(it.summary),df.body))}));
  return secCard({cls:'slice',id:'slice-'+sl.id,bId:'sl-body-'+sl.id,tit:[f(idx+1)+'. ',rich(sl.title)],storeKey:'rw-expanded:'+D.meta.headSha,itemKey:sl.id,defOpen:false,prog:pg.el,body:[sl.summary.map(p=>P1(p)),h('div',{class:'sec-blk'},h('h3',{text:S.filesSec}),fileUl),huBlk(sl.headsUp),qaBlk(sl.qa,sl.id,pg.upd)]})}
 
 function ccBlk(cc){
@@ -203,7 +257,9 @@ function updLinks(){
   const u=edUrl(r,curEd),oA=p.querySelector('a.rl'),oS=p.querySelector('span.rl'),d=shortLoc(r),t=loc(r);
   const nw=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d);
   if(oA)oA.replaceWith(nw);else if(oS)oS.replaceWith(nw);
- })}
+ });
+ document.querySelectorAll('.df-ide').forEach(a=>{const u=edUrl({path:a.getAttribute('data-path'),startLine:+a.getAttribute('data-start'),status:a.getAttribute('data-status')||undefined},curEd);a.hidden=!u;if(u)a.setAttribute('href',u);else a.removeAttribute('href')});
+}
 
 const mount=(el,...ch)=>{if(el.replaceChildren)el.replaceChildren(...ch);else{while(el.firstChild)el.removeChild(el.firstChild);ch.flat(9).forEach(c=>{if(c!=null&&c!==false)el.append(typeof c==='string'?document.createTextNode(c):c)})}};
 const fail=m=>{setLang(D&&D.lang);mount(app,h('main',null,h('section',{class:'card'},h('div',{class:'sl-body'},h('h2',{text:S.invalid}),h('p',null,h('code',{dir:'ltr',text:String(m)}))))))};

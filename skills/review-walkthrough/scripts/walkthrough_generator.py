@@ -4,6 +4,7 @@ Renders both review-walkthrough.md and review-walkthrough.html from a single
 validated Schema v3 review-walkthrough.json file in milliseconds.
 """
 
+import copy
 import json
 import os
 import re
@@ -17,6 +18,11 @@ from walkthrough_schema import ValidationError, validate_walkthrough
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE_PATH = HERE.parent / "assets" / "walkthrough-template.html"
+
+MAX_FILE_DIFF_LINES = 400
+MAX_FILE_DIFF_BYTES = 32 * 1024
+MAX_TOTAL_DIFF_BYTES = 300 * 1024
+HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
 class CompileError(Exception):
@@ -341,17 +347,307 @@ def render_html(data: Dict[str, Any], template_html: str) -> str:
     )
 
 
-def _git(root: str, *args: str) -> str:
-    """Internal Git execution helper behind the compiler seam."""
+def _git_bytes(root: str, *args: str) -> tuple[int, bytes]:
+    """Run git and return (returncode, stdout_bytes)."""
     try:
         cmd = ["git"]
         if root:
             cmd.extend(["-C", root])
         cmd.extend(args)
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
-        return out.stdout.strip() if out.returncode == 0 else ""
+        out = subprocess.run(cmd, capture_output=True, timeout=15)
+        return out.returncode, out.stdout
     except Exception:
-        return ""
+        return 1, b""
+
+
+def _git(root: str, *args: str) -> str:
+    """Internal Git execution helper behind the compiler seam."""
+    rc, raw = _git_bytes(root, *args)
+    return raw.decode("utf-8", errors="replace").strip() if rc == 0 else ""
+
+
+def _collect_diff_targets(data: Dict[str, Any]) -> tuple[List[str], set[str]]:
+    """Collect deduplicated repo-relative target paths in display order, excluding Skim List."""
+    skim_set = set(data.get("overview", {}).get("skim") or [])
+    ordered: List[str] = []
+    seen: set[str] = set()
+
+    def add_path(p: Optional[str]) -> None:
+        if isinstance(p, str) and p and p not in skim_set and p not in seen:
+            seen.add(p)
+            ordered.append(p)
+
+    for sl in data.get("slices") or []:
+        for item in sl.get("files") or []:
+            add_path(item.get("path"))
+        for hu in sl.get("headsUp") or []:
+            for ref in hu.get("refs") or []:
+                add_path(ref.get("path"))
+
+    cc = data.get("crossCutting") or {}
+    for hu in cc.get("headsUp") or []:
+        for ref in hu.get("refs") or []:
+            add_path(ref.get("path"))
+
+    return ordered, skim_set
+
+
+def _parse_name_status_z(raw: bytes) -> Dict[str, tuple[str, Optional[str]]]:
+    """Parse `git diff --name-status -M -z` output into path -> (status_code, old_path)."""
+    tokens = raw.split(b"\x00")
+    mapping: Dict[str, tuple[str, Optional[str]]] = {}
+    i = 0
+    while i < len(tokens):
+        status_b = tokens[i]
+        if not status_b:
+            i += 1
+            continue
+        status = status_b.decode("utf-8", errors="replace")
+        if status.startswith(("R", "C")) and i + 2 < len(tokens):
+            old_p = tokens[i + 1].decode("utf-8", errors="replace")
+            new_p = tokens[i + 2].decode("utf-8", errors="replace")
+            mapping[new_p] = (status, old_p)
+            i += 3
+        elif i + 1 < len(tokens):
+            p = tokens[i + 1].decode("utf-8", errors="replace")
+            mapping[p] = (status, None)
+            i += 2
+        else:
+            break
+    return mapping
+
+
+def _strip_diff_prefix(raw_path: str, prefix: str) -> str:
+    path = raw_path.split("\t", 1)[0]
+    if path.startswith(prefix):
+        return path[len(prefix) :]
+    return path
+
+
+def _parse_unified_diff(diff_text: str) -> Dict[str, Dict[str, Any]]:
+    """Parse `git diff -U3 -M` output into a path-keyed structured diff map."""
+    if not diff_text:
+        return {}
+
+    parsed: Dict[str, Dict[str, Any]] = {}
+    blocks = re.split(r"(?m)^diff --git ", diff_text)
+    for block in blocks:
+        if not block.strip():
+            continue
+        lines = block.splitlines()
+        header_line = lines[0]
+
+        old_path: Optional[str] = None
+        new_path: Optional[str] = None
+        status = "modified"
+        binary = False
+        renamed_from: Optional[str] = None
+        hunks: List[Dict[str, Any]] = []
+        current_hunk: Optional[Dict[str, Any]] = None
+
+        # Best-effort fallback from `diff --git a/... b/...`
+        m_hdr = re.match(r"^a/(.+?) b/(.+)$", header_line)
+        if m_hdr:
+            old_path = m_hdr.group(1)
+            new_path = m_hdr.group(2)
+
+        for line in lines[1:]:
+            if current_hunk is not None:
+                if line.startswith("@@ "):
+                    current_hunk = None
+                elif line.startswith((" ", "-", "+")):
+                    current_hunk["lines"].append({"t": line[0], "c": line[1:]})
+                    continue
+                elif line.startswith("\\ No newline at end of file"):
+                    continue
+                else:
+                    current_hunk = None
+
+            m_hunk = HUNK_HEADER_RE.match(line)
+            if m_hunk:
+                current_hunk = {
+                    "oldStart": int(m_hunk.group(1)),
+                    "oldCount": int(m_hunk.group(2)) if m_hunk.group(2) is not None else 1,
+                    "newStart": int(m_hunk.group(3)),
+                    "newCount": int(m_hunk.group(4)) if m_hunk.group(4) is not None else 1,
+                    "header": line,
+                    "lines": [],
+                }
+                hunks.append(current_hunk)
+                continue
+
+            if line.startswith("new file mode "):
+                status = "added"
+            elif line.startswith("deleted file mode "):
+                status = "deleted"
+            elif line.startswith("rename from "):
+                renamed_from = line[len("rename from ") :]
+                old_path = renamed_from
+            elif line.startswith("rename to "):
+                new_path = line[len("rename to ") :]
+            elif line.startswith("--- "):
+                raw_p = line[4:]
+                if raw_p == "/dev/null":
+                    status = "added"
+                else:
+                    old_path = _strip_diff_prefix(raw_p, "a/")
+            elif line.startswith("+++ "):
+                raw_p = line[4:]
+                if raw_p == "/dev/null":
+                    status = "deleted"
+                else:
+                    new_path = _strip_diff_prefix(raw_p, "b/")
+            elif line.startswith("Binary files ") or line == "GIT binary patch":
+                binary = True
+
+        key = old_path if status == "deleted" else (new_path or old_path)
+        if not key:
+            continue
+
+        entry: Dict[str, Any] = {
+            "status": status,
+            "hunks": [] if binary else hunks,
+        }
+        if binary:
+            entry["binary"] = True
+        else:
+            entry["truncated"] = False
+        if renamed_from and renamed_from != key:
+            entry["renamedFrom"] = renamed_from
+        parsed[key] = entry
+
+    return parsed
+
+
+def _json_byte_len(obj: Any) -> int:
+    return len(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def _truncated_entry(
+    status: str, renamed_from: Optional[str], reason: str = "too_large"
+) -> Dict[str, Any]:
+    entry: Dict[str, Any] = {
+        "status": status,
+        "truncated": True,
+        "reason": reason,
+        "hunks": [],
+    }
+    if renamed_from:
+        entry["renamedFrom"] = renamed_from
+    return entry
+
+
+def _apply_diff_caps(
+    raw_diffs: Dict[str, Any], ordered_targets: List[str], skim_set: set[str]
+) -> Dict[str, Any]:
+    """Filter out Skim List entries and enforce per-file and total size caps."""
+    if not raw_diffs:
+        return {}
+
+    ordered_keys = [p for p in ordered_targets if p in raw_diffs and p not in skim_set]
+    seen = set(ordered_keys)
+    for k in sorted(raw_diffs.keys()):
+        if k not in seen and k not in skim_set:
+            ordered_keys.append(k)
+
+    prepared: List[tuple[str, Dict[str, Any], int, Dict[str, Any], int]] = []
+    for path in ordered_keys:
+        src = raw_diffs[path]
+        if not isinstance(src, dict):
+            continue
+        status = src.get("status", "modified")
+        renamed_from = src.get("renamedFrom")
+        stub = _truncated_entry(status, renamed_from)
+        # `{path: val}` minus `{}` (2 bytes) + 1 byte for separating comma
+        stub_cost = _json_byte_len({path: stub}) - 1
+
+        if src.get("binary"):
+            entry: Dict[str, Any] = {"status": status, "binary": True, "hunks": []}
+            if renamed_from:
+                entry["renamedFrom"] = renamed_from
+        elif src.get("truncated"):
+            entry = _truncated_entry(status, renamed_from, src.get("reason", "too_large"))
+        else:
+            hunks = copy.deepcopy(src.get("hunks") or [])
+            total_lines = sum(len(h.get("lines") or []) for h in hunks)
+            entry = {"status": status, "truncated": False, "hunks": hunks}
+            if renamed_from:
+                entry["renamedFrom"] = renamed_from
+            if total_lines > MAX_FILE_DIFF_LINES or _json_byte_len(entry) > MAX_FILE_DIFF_BYTES:
+                entry = stub
+
+        entry_cost = _json_byte_len({path: entry}) - 1
+        prepared.append((path, entry, entry_cost, stub, stub_cost))
+
+    capped: Dict[str, Any] = {}
+    used_bytes = 2  # outer `{}`
+    reserved_stub_bytes = sum(item[4] for item in prepared)
+
+    for path, entry, entry_cost, stub, stub_cost in prepared:
+        reserved_stub_bytes -= stub_cost
+        if not entry.get("binary") and not entry.get("truncated"):
+            if used_bytes + entry_cost + reserved_stub_bytes > MAX_TOTAL_DIFF_BYTES:
+                entry = stub
+                entry_cost = stub_cost
+        used_bytes += entry_cost
+        capped[path] = entry
+
+    return capped
+
+
+def _extract_git_diffs(
+    repo_root: str, base: str, ordered_targets: List[str]
+) -> Dict[str, Any]:
+    """Extract unified diffs from Git for ordered_targets against base."""
+    if not repo_root or not base or not ordered_targets:
+        return {}
+
+    diff_range = f"{base}...HEAD"
+    rc, ns_raw = _git_bytes(
+        repo_root, "-c", "core.quotePath=false", "diff", "--name-status", "-M", "-z", diff_range
+    )
+    if rc != 0 or not ns_raw:
+        diff_range = base
+        rc, ns_raw = _git_bytes(
+            repo_root, "-c", "core.quotePath=false", "diff", "--name-status", "-M", "-z", diff_range
+        )
+    if rc != 0 or not ns_raw:
+        return {}
+
+    name_status = _parse_name_status_z(ns_raw)
+    pathspecs: List[str] = []
+    seen_specs: set[str] = set()
+    for p in ordered_targets:
+        if p not in seen_specs:
+            seen_specs.add(p)
+            pathspecs.append(p)
+        ns_entry = name_status.get(p)
+        if ns_entry and ns_entry[1] and ns_entry[1] not in seen_specs:
+            seen_specs.add(ns_entry[1])
+            pathspecs.append(ns_entry[1])
+
+    cmd_args = [
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "-U3",
+        "-M",
+        "--no-color",
+        "--no-ext-diff",
+        diff_range,
+    ]
+    if len(pathspecs) <= 200:
+        cmd_args.append("--")
+        cmd_args.extend(pathspecs)
+
+    rc, diff_raw = _git_bytes(repo_root, *cmd_args)
+    if rc != 0 or not diff_raw:
+        return {}
+
+    diff_text = diff_raw.decode("utf-8", errors="replace")
+    parsed = _parse_unified_diff(diff_text)
+    target_set = set(ordered_targets)
+    return {k: v for k, v in parsed.items() if k in target_set}
 
 
 def compile_walkthrough(
@@ -364,6 +660,7 @@ def compile_walkthrough(
     lang: Optional[str] = None,
     base_ref: Optional[str] = None,
     diff_files: Optional[List[str]] = None,
+    diffs: Optional[Dict[str, Any]] = None,
     template_path: Optional[Union[str, Path]] = None,
     write_files: Optional[bool] = None,
 ) -> CompileResult:
@@ -465,19 +762,32 @@ def compile_walkthrough(
     # 6. Render Markdown
     md_content = render_markdown(data)
 
-    # 7. Render HTML
+    # 7. Extract and cap Inline Diffs for HTML companion only
+    ordered_targets, skim_set = _collect_diff_targets(data)
+    if diffs is not None:
+        raw_diffs = diffs
+    elif repo_root and base:
+        raw_diffs = _extract_git_diffs(repo_root, base, ordered_targets)
+    else:
+        raw_diffs = {}
+    capped_diffs = _apply_diff_caps(raw_diffs, ordered_targets, skim_set)
+    html_data = dict(data)
+    if capped_diffs:
+        html_data["diffs"] = capped_diffs
+
+    # 8. Render HTML
     tpl = Path(template_path) if template_path else DEFAULT_TEMPLATE_PATH
     if not tpl.exists():
         raise CompileError(f"HTML template not found: {tpl}")
     try:
         template_content = tpl.read_text(encoding="utf-8")
-        html_content = render_html(data, template_content)
+        html_content = render_html(html_data, template_content)
     except Exception as e:
         if isinstance(e, CompileError):
             raise
         raise CompileError(f"Error rendering HTML companion: {e}") from e
 
-    # 8. Write files if requested
+    # 9. Write files if requested
     if should_write and resolved_md_path and resolved_html_path:
         resolved_md_path.parent.mkdir(parents=True, exist_ok=True)
         resolved_md_path.write_text(md_content, encoding="utf-8")

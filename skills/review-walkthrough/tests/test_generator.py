@@ -471,6 +471,279 @@ class TestWalkthroughGenerator(unittest.TestCase):
         with self.assertRaises(CompileError):
             compile_walkthrough("/non/existent/path/walkthrough.json", write_files=False)
 
+    def _extract_html_payload(self, html: str) -> dict:
+        import re
+
+        m = re.search(
+            r'<script\s+type="application/json"\s+id="walkthrough-data">(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(m, "Expected #walkthrough-data script block in HTML")
+        return json.loads(m.group(1))
+
+    def test_compile_walkthrough_extracts_git_diff_only_into_html(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir) / "repo"
+            repo.mkdir()
+
+            def run_git(*args):
+                res = subprocess.run(
+                    ["git", "-C", str(repo), *args],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, f"git {' '.join(args)} failed: {res.stderr}")
+                return res.stdout
+
+            run_git("init", "-b", "main")
+            run_git("config", "user.email", "test@example.com")
+            run_git("config", "user.name", "Test User")
+
+            (repo / "src").mkdir()
+            (repo / "src" / "app.ts").write_text(
+                "const a = 1;\nconst b = 2;\nreturn a + b;\n", encoding="utf-8"
+            )
+            (repo / "src" / "old_name.ts").write_text(
+                "export function greet() {\n  return 'hi';\n}\n", encoding="utf-8"
+            )
+            (repo / "src" / "obsolete.ts").write_text(
+                "export const dead = true;\n", encoding="utf-8"
+            )
+            (repo / "logo.bin").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x01")
+            (repo / "package-lock.json").write_text('{"lock": 1}\n', encoding="utf-8")
+            run_git("add", ".")
+            run_git("commit", "-m", "base")
+
+            run_git("checkout", "-b", "feat/diff-test")
+            (repo / "src" / "app.ts").write_text(
+                "const a = 1;\nconst b = 3;\nreturn a + b;\n", encoding="utf-8"
+            )
+            (repo / "src" / "added.ts").write_text(
+                "export const added = 42;\n", encoding="utf-8"
+            )
+            run_git("mv", "src/old_name.ts", "src/new_name.ts")
+            (repo / "src" / "new_name.ts").write_text(
+                "export function greet(name: string) {\n  return 'hi ' + name;\n}\n",
+                encoding="utf-8",
+            )
+            run_git("rm", "src/obsolete.ts")
+            (repo / "logo.bin").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x02")
+            (repo / "package-lock.json").write_text('{"lock": 2}\n', encoding="utf-8")
+            run_git("add", ".")
+            run_git("commit", "-m", "feature changes")
+
+            spec = {
+                "schemaVersion": 3,
+                "lang": "en",
+                "meta": {
+                    "title": "Inline Diff Extraction",
+                    "branch": "feat/diff-test",
+                    "base": "main",
+                    "headSha": "HEAD",
+                    "stats": {"files": 6, "added": 10, "removed": 5},
+                },
+                "repo": {"root": str(repo), "defaultEditor": "vscode"},
+                "overview": {
+                    "title": "Extracts diffs cleanly",
+                    "affects": "Core module",
+                    "skim": ["package-lock.json"],
+                },
+                "slices": [
+                    {
+                        "id": "core-changes",
+                        "title": "Core changes",
+                        "summary": ["Updates app, renames helper, adds and removes files."],
+                        "files": [
+                            {
+                                "role": "App",
+                                "path": "src/app.ts",
+                                "startLine": 1,
+                                "endLine": 3,
+                                "status": "modified",
+                                "summary": "Updates b value.",
+                            },
+                            {
+                                "role": "Added",
+                                "path": "src/added.ts",
+                                "startLine": 1,
+                                "status": "added",
+                                "summary": "Adds constant.",
+                            },
+                            {
+                                "role": "Renamed",
+                                "path": "src/new_name.ts",
+                                "startLine": 1,
+                                "endLine": 3,
+                                "status": "modified",
+                                "summary": "Renames and adds parameter.",
+                            },
+                            {
+                                "role": "Deleted",
+                                "path": "src/obsolete.ts",
+                                "startLine": 1,
+                                "status": "deleted",
+                                "summary": "Removes dead export.",
+                            },
+                            {
+                                "role": "Logo",
+                                "path": "logo.bin",
+                                "startLine": 1,
+                                "status": "modified",
+                                "summary": "Updates binary asset.",
+                            },
+                        ],
+                        "headsUp": [
+                            {
+                                "title": "Check app math",
+                                "body": "Verify updated constant.",
+                                "refs": [{"path": "src/app.ts", "startLine": 2}],
+                            }
+                        ],
+                    }
+                ],
+            }
+
+            json_path = repo / "walkthrough.json"
+            original_json = json.dumps(spec)
+            json_path.write_text(original_json, encoding="utf-8")
+
+            result = compile_walkthrough(json_path, out_dir=repo)
+
+            # JSON on disk, CompileResult.data, and Markdown remain diff-free
+            self.assertEqual(json_path.read_text(encoding="utf-8"), original_json)
+            self.assertNotIn("diffs", result.data)
+            self.assertNotIn("@@ -1,3 +1,3 @@", result.markdown)
+            self.assertNotIn("const b = 3;", result.markdown)
+
+            # HTML payload carries deduplicated diffs and skips Skim List
+            html_payload = self._extract_html_payload(result.html)
+            diffs = html_payload.get("diffs")
+            self.assertIsInstance(diffs, dict)
+            self.assertNotIn("package-lock.json", diffs)
+
+            self.assertIn("src/app.ts", diffs)
+            app_diff = diffs["src/app.ts"]
+            self.assertEqual(app_diff["status"], "modified")
+            self.assertFalse(app_diff.get("truncated", False))
+            self.assertTrue(len(app_diff["hunks"]) >= 1)
+            app_lines = app_diff["hunks"][0]["lines"]
+            self.assertIn({"t": "-", "c": "const b = 2;"}, app_lines)
+            self.assertIn({"t": "+", "c": "const b = 3;"}, app_lines)
+
+            self.assertIn("src/added.ts", diffs)
+            self.assertEqual(diffs["src/added.ts"]["status"], "added")
+            self.assertIn(
+                {"t": "+", "c": "export const added = 42;"},
+                diffs["src/added.ts"]["hunks"][0]["lines"],
+            )
+
+            self.assertIn("src/new_name.ts", diffs)
+            self.assertTrue(len(diffs["src/new_name.ts"]["hunks"]) >= 1)
+
+            self.assertIn("src/obsolete.ts", diffs)
+            self.assertEqual(diffs["src/obsolete.ts"]["status"], "deleted")
+            self.assertIn(
+                {"t": "-", "c": "export const dead = true;"},
+                diffs["src/obsolete.ts"]["hunks"][0]["lines"],
+            )
+
+            self.assertIn("logo.bin", diffs)
+            self.assertTrue(diffs["logo.bin"].get("binary"))
+            self.assertEqual(diffs["logo.bin"]["hunks"], [])
+
+    def test_compile_walkthrough_enforces_per_file_and_total_diff_caps(self):
+        spec = copy.deepcopy(self.sample_data_en)
+        spec["slices"] = [
+            {
+                "id": "caps-slice",
+                "title": "Caps test",
+                "summary": ["Tests diff caps."],
+                "files": [
+                    {"role": "Many lines", "path": "src/many_lines.ts", "startLine": 1, "summary": "Over 400 lines."},
+                    {"role": "Big bytes", "path": "src/big_bytes.ts", "startLine": 1, "summary": "Over 32 KB."},
+                    {"role": "Chunk 1", "path": "src/c1.ts", "startLine": 1, "summary": "Chunk 1."},
+                    {"role": "Chunk 2", "path": "src/c2.ts", "startLine": 1, "summary": "Chunk 2."},
+                ],
+            }
+        ]
+        # Add enough 28 KB files to exceed 300 KB total
+        for i in range(3, 15):
+            spec["slices"][0]["files"].append(
+                {"role": f"Chunk {i}", "path": f"src/c{i}.ts", "startLine": 1, "summary": f"Chunk {i}."}
+            )
+
+        overrides = {
+            "README.md": {
+                "status": "modified",
+                "hunks": [{"oldStart": 1, "oldCount": 1, "newStart": 1, "newCount": 1, "header": "@@ -1 +1 @@", "lines": [{"t": "+", "c": "skim"}]}],
+            },
+            "src/many_lines.ts": {
+                "status": "modified",
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 0,
+                        "newStart": 1,
+                        "newCount": 405,
+                        "header": "@@ -1,0 +1,405 @@",
+                        "lines": [{"t": "+", "c": f"line {n}"} for n in range(405)],
+                    }
+                ],
+            },
+            "src/big_bytes.ts": {
+                "status": "modified",
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 0,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -1,0 +1,2 @@",
+                        "lines": [{"t": "+", "c": "x" * 34000}],
+                    }
+                ],
+            },
+        }
+        for i in range(1, 15):
+            overrides[f"src/c{i}.ts"] = {
+                "status": "modified",
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 0,
+                        "newStart": 1,
+                        "newCount": 10,
+                        "header": "@@ -1,0 +1,10 @@",
+                        "lines": [{"t": "+", "c": "y" * 2800} for _ in range(10)],
+                    }
+                ],
+            }
+
+        result = compile_walkthrough(spec, diffs=overrides, write_files=False)
+        self.assertNotIn("diffs", result.data)
+        payload = self._extract_html_payload(result.html)
+        diffs = payload["diffs"]
+
+        # Skim List file must still be excluded even with override
+        self.assertNotIn("README.md", diffs)
+
+        # Per-file line cap (> 400 lines)
+        self.assertTrue(diffs["src/many_lines.ts"]["truncated"])
+        self.assertEqual(diffs["src/many_lines.ts"]["hunks"], [])
+
+        # Per-file byte cap (> 32 KB)
+        self.assertTrue(diffs["src/big_bytes.ts"]["truncated"])
+        self.assertEqual(diffs["src/big_bytes.ts"]["hunks"], [])
+
+        # Total cap (<= 300 KB): earlier chunks kept, later chunks truncated
+        self.assertFalse(diffs["src/c1.ts"].get("truncated", False))
+        self.assertTrue(len(diffs["src/c1.ts"]["hunks"]) == 1)
+        self.assertTrue(diffs["src/c14.ts"]["truncated"])
+        self.assertEqual(diffs["src/c14.ts"]["hunks"], [])
+        total_bytes = len(json.dumps(diffs, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        self.assertLessEqual(total_bytes, 300 * 1024)
+
 
 if __name__ == "__main__":
     unittest.main()

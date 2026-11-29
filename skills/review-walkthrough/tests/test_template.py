@@ -92,9 +92,15 @@ function makeEl(tag) {
   return el;
 }
 
+const rawText = (node) => {
+  if (!node) return '';
+  if (node.nodeType === 3) return node.textContent || '';
+  return (node.textContent || '') + (node.children || []).map(rawText).join('');
+};
 const textDump = (node) => {
   if (!node) return '';
   if (node.nodeType === 3) return node.textContent || '';
+  if ((node.className || '').split(/\\s+/).includes('df-cd')) return rawText(node);
   return (node.textContent || '') + ' ' + (node.children || []).map(textDump).join(' ');
 };
 
@@ -1321,6 +1327,278 @@ console.log('INLINE_DIFF_HU_OK');
             f"Node Heads Up inline diff check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("INLINE_DIFF_HU_OK", res.stdout)
+
+    def test_modified_line_pairing_and_syntax_highlighting_in_node(self):
+        html = TEMPLATE_PATH.read_text(encoding="utf-8")
+        # Light and Dark Pro syntax + modified-line tokens present in both :root and dark blocks
+        light_block = html.split("@media(prefers-color-scheme:dark)")[0]
+        dark_block = html.split("@media(prefers-color-scheme:dark)")[1].split(":root[data-theme=light]")[0]
+        for tok in ("--mod:", "--sy-c:", "--sy-s:", "--sy-k:", "--sy-t:", "--sy-n:", "--sy-f:", "--sy-g:"):
+            self.assertIn(tok, light_block)
+            self.assertIn(tok, dark_block)
+
+        script = extract_main_script(html)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"] = [
+            {
+                "path": "src/refresh.ts",
+                "startLine": 1,
+                "endLine": 20,
+                "role": "TypeScript refresh logic",
+                "summary": "Pairs modified lines and highlights TypeScript tokens.",
+            },
+            {
+                "path": "scripts/worker.py",
+                "startLine": 1,
+                "endLine": 10,
+                "role": "Python worker",
+                "summary": "Highlights Python comments and keywords.",
+            },
+            {
+                "path": "web/card.html",
+                "startLine": 1,
+                "endLine": 10,
+                "role": "HTML card markup",
+                "summary": "Highlights markup tags safely without innerHTML.",
+            },
+            {
+                "path": "config/limits.json",
+                "startLine": 1,
+                "endLine": 10,
+                "role": "JSON limits",
+                "summary": "Highlights JSON keys, numbers, and booleans.",
+            },
+            {
+                "path": "styles/card.css",
+                "startLine": 1,
+                "endLine": 10,
+                "role": "Card styles",
+                "summary": "Highlights CSS hex colors without misclassifying ID selectors.",
+            },
+            {
+                "path": "ui/Badge.tsx",
+                "startLine": 1,
+                "endLine": 10,
+                "role": "Badge TSX component",
+                "summary": "Highlights JSX tags and template literals.",
+            },
+        ]
+        payload["diffs"] = {
+            "src/refresh.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 7,
+                        "newStart": 1,
+                        "newCount": 7,
+                        "header": "@@ -1,7 +1,7 @@",
+                        "lines": [
+                            {"t": " ", "c": "// refresh handler"},
+                            {"t": "-", "c": "        "},
+                            {"t": "-", "c": "logger.info('start');"},
+                            {"t": "-", "c": "const timeout: Promise<number> = 1000;"},
+                            {"t": "+", "c": "        const traceId = nextId();"},
+                            {"t": "+", "c": "const timeout: Promise<number> = 5000;"},
+                            {"t": "-", "c": "completelyOldCall(1, 2);"},
+                            {"t": "+", "c": "return true;"},
+                        ],
+                    }
+                ],
+            },
+            "scripts/worker.py": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 1,
+                        "newCount": 3,
+                        "header": "@@ -1,2 +1,3 @@",
+                        "lines": [
+                            {"t": " ", "c": "# python comment"},
+                            {"t": "+", "c": "def run_job(): return 42"},
+                        ],
+                    }
+                ],
+            },
+            "web/card.html": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 1,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -1 +1,2 @@",
+                        "lines": [
+                            {"t": "+", "c": "<div class=\"x\">Don't &\"safe\"</div>"},
+                        ],
+                    }
+                ],
+            },
+            "config/limits.json": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 1,
+                        "newCount": 3,
+                        "header": "@@ -1,2 +1,3 @@",
+                        "lines": [
+                            {"t": "-", "c": "  \"retries\": 3,"},
+                            {"t": "+", "c": "  \"retries\": 5,"},
+                            {"t": "+", "c": "  \"enabled\": true"},
+                        ],
+                    }
+                ],
+            },
+            "styles/card.css": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 2,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -1,2 +1,2 @@",
+                        "lines": [
+                            {"t": "+", "c": "/* block */ #facade { color: #ff00aa; }"},
+                        ],
+                    }
+                ],
+            },
+            "ui/Badge.tsx": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 1,
+                        "oldCount": 1,
+                        "newStart": 1,
+                        "newCount": 2,
+                        "header": "@@ -1 +1,2 @@",
+                        "lines": [
+                            {"t": "+", "c": "return <span title={`hi`}>{renderBadge()}</span>;"},
+                        ],
+                    }
+                ],
+            },
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+
+const rawScript = {json.dumps(script)};
+vm.runInNewContext(rawScript, sandbox);
+
+const files = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li');
+
+// 1. TypeScript file: modified pairing + blank line NOT paired + pure +/- + syntax tokens
+files[0].querySelector('.df-tog').onclick();
+const tsRows = files[0].querySelector('.df-body').querySelectorAll('.df-r').filter(r => !r.className.includes('hk'));
+const sigOf = r => r.querySelector('.df-sg').textContent;
+
+const modRows = tsRows.filter(r => r.className.includes('mod'));
+if (modRows.length !== 2) throw new Error('Expected 2 paired modified rows (~), got ' + modRows.length);
+if (modRows.some(r => sigOf(r) !== '~')) throw new Error('Modified rows must have ~ gutter indicator');
+
+const oldMod = modRows[0], newMod = modRows[1];
+const hd = oldMod.querySelector('.df-hd'), ha = newMod.querySelector('.df-ha');
+if (!hd || !hd.textContent.includes('1000')) throw new Error('Expected intra-line deleted span around 1000');
+if (!ha || !ha.textContent.includes('5000')) throw new Error('Expected intra-line added span around 5000');
+if (oldMod.querySelector('.df-cd').children.map(c => c.textContent).join('') !== 'const timeout: Promise<number> = 1000;') {{
+  throw new Error('Modified old line text integrity mismatch');
+}}
+
+// Unpaired lines remain '-' and '+' (including whitespace-only indented line)
+const pureDels = tsRows.filter(r => !r.className.includes('mod') && sigOf(r) === '-');
+const pureAdds = tsRows.filter(r => !r.className.includes('mod') && sigOf(r) === '+');
+if (pureDels.length !== 3 || pureAdds.length !== 2) {{
+  throw new Error('Expected 3 pure deletions and 2 pure additions, got ' + pureDels.length + '/' + pureAdds.length);
+}}
+
+// Syntax tokens in TS: comment, keyword, type, string, number, function call
+const tsBody = files[0].querySelector('.df-body');
+if (!tsBody.querySelector('.sy-c') || !tsBody.querySelector('.sy-k') || !tsBody.querySelector('.sy-t') || !tsBody.querySelector('.sy-s') || !tsBody.querySelector('.sy-n') || !tsBody.querySelector('.sy-f')) {{
+  throw new Error('Missing expected TypeScript syntax highlight classes');
+}}
+
+// 2. Python file: '#' comment and 'def' keyword
+files[1].querySelector('.df-tog').onclick();
+const pyBody = files[1].querySelector('.df-body');
+if (!pyBody.querySelector('.sy-c') || !pyBody.querySelector('.sy-c').textContent.includes('# python comment')) {{
+  throw new Error('Expected Python # comment highlighted as .sy-c');
+}}
+if (!pyBody.querySelector('.sy-k') || pyBody.querySelector('.sy-k').textContent !== 'def') {{
+  throw new Error('Expected Python def keyword highlighted as .sy-k');
+}}
+
+// 3. HTML file: markup tag .sy-g (including closing tag despite Don't apostrophe) and safe textContent
+files[2].querySelector('.df-tog').onclick();
+const htmlBody = files[2].querySelector('.df-body');
+const htmlTags = htmlBody.querySelectorAll('.sy-g').map(el => el.textContent);
+if (!htmlTags.includes('<div') || !htmlTags.includes('</div')) {{
+  throw new Error('Expected both opening and closing HTML tags highlighted despite apostrophe: ' + JSON.stringify(htmlTags));
+}}
+const htmlLineText = rawText(htmlBody.querySelectorAll('.df-cd')[1]);
+if (htmlLineText !== '<div class="x">Don\\'t &"safe"</div>') {{
+  throw new Error('HTML line textContent corrupted: ' + htmlLineText);
+}}
+
+// 4. JSON file: paired modified line + JSON number & boolean highlight
+files[3].querySelector('.df-tog').onclick();
+const jsonBody = files[3].querySelector('.df-body');
+const jsonMod = jsonBody.querySelectorAll('.df-r').filter(r => r.className.includes('mod'));
+if (jsonMod.length !== 2) throw new Error('Expected paired modified JSON lines');
+if (!jsonBody.querySelector('.sy-n')) throw new Error('Expected JSON number highlight .sy-n');
+if (!jsonBody.querySelector('.sy-k') || jsonBody.querySelector('.sy-k').textContent !== 'true') {{
+  throw new Error('Expected JSON boolean true highlighted as .sy-k');
+}}
+
+// 5. CSS file: block comment .sy-c, #facade selector NOT .sy-n, #ff00aa IS .sy-n
+files[4].querySelector('.df-tog').onclick();
+const cssBody = files[4].querySelector('.df-body');
+if (!cssBody.querySelector('.sy-c') || !cssBody.querySelector('.sy-c').textContent.includes('/* block */')) {{
+  throw new Error('Expected CSS block comment highlighted as .sy-c');
+}}
+const cssNums = cssBody.querySelectorAll('.sy-n').map(el => el.textContent);
+if (cssNums.includes('#facade') || !cssNums.includes('#ff00aa')) {{
+  throw new Error('CSS hex highlight mismatch: ' + JSON.stringify(cssNums));
+}}
+
+// 6. TSX file: JSX <span / </span tags .sy-g, template literal .sy-s, function call .sy-f
+files[5].querySelector('.df-tog').onclick();
+const tsxBody = files[5].querySelector('.df-body');
+const tsxTags = tsxBody.querySelectorAll('.sy-g').map(el => el.textContent);
+if (!tsxTags.includes('<span') || !tsxTags.includes('</span')) {{
+  throw new Error('Expected TSX JSX tags highlighted as .sy-g: ' + JSON.stringify(tsxTags));
+}}
+if (!tsxBody.querySelector('.sy-s') || tsxBody.querySelector('.sy-s').textContent !== '`hi`') {{
+  throw new Error('Expected TSX template literal highlighted as .sy-s');
+}}
+if (!tsxBody.querySelector('.sy-f') || tsxBody.querySelector('.sy-f').textContent !== 'renderBadge') {{
+  throw new Error('Expected TSX call highlighted as .sy-f');
+}}
+
+console.log('MOD_SYNTAX_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node modified/syntax check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("MOD_SYNTAX_OK", res.stdout)
 
 
 if __name__ == "__main__":

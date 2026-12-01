@@ -12,7 +12,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 from walkthrough_schema import ValidationError, validate_walkthrough
 
@@ -248,6 +248,16 @@ def _render_heads_up_and_qa(
         _render_qa_items(lines, qa, labels, is_rtl)
 
 
+def _format_drawer_summary(
+    label: str, count: int, labels: Dict[str, str], is_fa: bool
+) -> str:
+    if count <= 0:
+        return label
+    count_str = to_persian_digits(count) if is_fa else str(count)
+    unit = labels["file_singular"] if count == 1 else labels["files"]
+    return f"{label} ({count_str} {unit})"
+
+
 def render_markdown(data: Dict[str, Any]) -> str:
     """Deterministically render a vertical, anti-fatigue Markdown review walkthrough."""
     lang = data.get("lang", "en")
@@ -306,10 +316,8 @@ def render_markdown(data: Dict[str, Any]) -> str:
     # Overview optional collapsed Skim List
     skim = overview.get("skim") or []
     if skim:
-        skim_count = to_persian_digits(len(skim)) if is_fa else str(len(skim))
-        skim_unit = labels["file_singular"] if len(skim) == 1 else labels["files"]
         lines.append("<details>")
-        lines.append(f"<summary>{labels['skim']} ({skim_count} {skim_unit})</summary>")
+        lines.append(f"<summary>{_format_drawer_summary(labels['skim'], len(skim), labels, is_fa)}</summary>")
         lines.append("")
         for s in skim:
             lines.append(f"- `{s}`")
@@ -350,18 +358,9 @@ def render_markdown(data: Dict[str, Any]) -> str:
         # Collapsed Supporting & Tests drawer
         test_summary = sl.get("testSummary")
         if sup_files or test_summary:
-            if sup_files:
-                sup_count = (
-                    to_persian_digits(len(sup_files)) if is_fa else str(len(sup_files))
-                )
-                sup_unit = (
-                    labels["file_singular"] if len(sup_files) == 1 else labels["files"]
-                )
-                drawer_title = (
-                    f"{labels['supporting_tests']} ({sup_count} {sup_unit})"
-                )
-            else:
-                drawer_title = labels["supporting_tests"]
+            drawer_title = _format_drawer_summary(
+                labels["supporting_tests"], len(sup_files), labels, is_fa
+            )
             lines.append("<details>")
             lines.append(f"<summary>{drawer_title}</summary>")
             lines.append("")
@@ -654,6 +653,22 @@ def _apply_diff_caps(
     return capped
 
 
+def _git_diff_range_bytes(
+    repo_root: str, base: str, *diff_args: str
+) -> Tuple[str, int, bytes]:
+    """Run `git diff *diff_args <base>...HEAD`, falling back to `<base>` if needed."""
+    diff_range = f"{base}...HEAD"
+    rc, raw = _git_bytes(
+        repo_root, "-c", "core.quotePath=false", "diff", *diff_args, diff_range
+    )
+    if rc != 0 or not raw:
+        diff_range = base
+        rc, raw = _git_bytes(
+            repo_root, "-c", "core.quotePath=false", "diff", *diff_args, diff_range
+        )
+    return diff_range, rc, raw
+
+
 def _extract_git_diffs(
     repo_root: str, base: str, ordered_targets: List[str]
 ) -> Dict[str, Any]:
@@ -661,21 +676,15 @@ def _extract_git_diffs(
     if not repo_root or not base or not ordered_targets:
         return {}
 
-    diff_range = f"{base}...HEAD"
-    rc, ns_raw = _git_bytes(
-        repo_root, "-c", "core.quotePath=false", "diff", "--name-status", "-M", "-z", diff_range
+    diff_range, rc, ns_raw = _git_diff_range_bytes(
+        repo_root, base, "--name-status", "-M", "-z"
     )
-    if rc != 0 or not ns_raw:
-        diff_range = base
-        rc, ns_raw = _git_bytes(
-            repo_root, "-c", "core.quotePath=false", "diff", "--name-status", "-M", "-z", diff_range
-        )
     if rc != 0 or not ns_raw:
         return {}
 
     name_status = _parse_name_status_z(ns_raw)
     pathspecs: List[str] = []
-    seen_specs: set[str] = set()
+    seen_specs: Set[str] = set()
     for p in ordered_targets:
         if p not in seen_specs:
             seen_specs.add(p)
@@ -709,10 +718,10 @@ def _extract_git_diffs(
     return {k: v for k, v in parsed.items() if k in target_set}
 
 
-def _parse_numstat_z(raw: bytes) -> List[tuple[int, int, str, Optional[str]]]:
+def _parse_numstat_z(raw: bytes) -> List[Tuple[int, int, str, Optional[str]]]:
     """Parse `git diff --numstat -M -z` output into (added, removed, new_path, old_path)."""
     tokens = raw.split(b"\x00")
-    entries: List[tuple[int, int, str, Optional[str]]] = []
+    entries: List[Tuple[int, int, str, Optional[str]]] = []
     i = 0
     n = len(tokens)
     while i < n:
@@ -744,32 +753,12 @@ def _parse_numstat_z(raw: bytes) -> List[tuple[int, int, str, Optional[str]]]:
 
 def _compute_git_stats(
     repo_root: str, base: str, skim_paths: List[str]
-) -> Optional[tuple[Dict[str, int], Dict[str, int]]]:
+) -> Optional[Tuple[Dict[str, int], Dict[str, int]]]:
     """Compute (code_stats, raw_stats) from `git diff --numstat -M -z`."""
     if not repo_root or not base:
         return None
 
-    rc, raw = _git_bytes(
-        repo_root,
-        "-c",
-        "core.quotePath=false",
-        "diff",
-        "--numstat",
-        "-M",
-        "-z",
-        f"{base}...HEAD",
-    )
-    if rc != 0:
-        rc, raw = _git_bytes(
-            repo_root,
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--numstat",
-            "-M",
-            "-z",
-            base,
-        )
+    _, rc, raw = _git_diff_range_bytes(repo_root, base, "--numstat", "-M", "-z")
     if rc != 0:
         return None
 

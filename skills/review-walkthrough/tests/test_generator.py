@@ -944,6 +944,25 @@ class TestWalkthroughGenerator(unittest.TestCase):
             self.assertEqual(res_no_skim.data["meta"]["stats"], {"files": 4, "added": 6, "removed": 2})
             self.assertNotIn("rawStats", res_no_skim.data["meta"])
 
+            # Working-tree changes against base="HEAD" (HEAD...HEAD is empty -> fallback to HEAD)
+            (repo / "src" / "app.ts").write_text(
+                "const a = 1;\nconst b = 20;\nconst c = 30;\nconst d = 40;\n", encoding="utf-8"
+            )
+            (repo / "package-lock.json").write_text(
+                '{"v":3,\n"a":1,\n"b":2}\n', encoding="utf-8"
+            )
+            spec_wt = copy.deepcopy(spec)
+            spec_wt["meta"]["base"] = "HEAD"
+            spec_wt["overview"]["skim"] = ["package-lock.json"]
+            spec_wt["slices"][0]["files"] = [
+                {"role": "App", "path": "src/app.ts", "startLine": 1, "summary": "App."},
+            ]
+            res_wt = compile_walkthrough(spec_wt, out_dir=repo, write_files=False)
+            self.assertEqual(res_wt.data["meta"]["rawStats"], {"files": 2, "added": 2, "removed": 1})
+            self.assertEqual(res_wt.data["meta"]["stats"], {"files": 1, "added": 1, "removed": 0})
+            wt_payload = self._extract_html_payload(res_wt.html)
+            self.assertIn("src/app.ts", wt_payload["diffs"])
+
     def test_compile_walkthrough_preserves_caller_stats_without_git_repo(self):
         spec = copy.deepcopy(self.sample_data_en)
         spec["meta"]["stats"] = {"files": 7, "added": 42, "removed": 9}

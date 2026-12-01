@@ -175,6 +175,7 @@ document.querySelectorAll('.dv-btn').forEach(b=>b.setAttribute('aria-pressed',St
 }
 const setLang=l=>{L=typeof l==='string'&&l?l:'en';const b=L.split('-')[0].toLowerCase();R=/^(fa|ar|he|ur|ps|ku|yi|dv)$/.test(b);root.lang=L;root.dir=R?'rtl':'ltr';S=Object.assign({},I.en,I[b]||{})};
 const f=n=>L.toLowerCase().startsWith('fa')?n.toLocaleString('fa-IR',{useGrouping:false}):String(n);
+const fileUnit=n=>L.toLowerCase().startsWith('fa')?S.files:(n===1?S.file:S.files);
 const T='(?:--?[A-Za-z0-9_]|[A-Za-z0-9_])[A-Za-z0-9_]*(?:[.\\-/+:][A-Za-z0-9_]+)*',LAT=new RegExp('('+T+'(?:[ \\t]+'+T+')*)');
 function rich(s){const o=[];String(s).split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach(p=>{if(!p)return;if(p[0]==='`'&&p.length>2)o.push(h('code',{dir:'ltr',text:p.slice(1,-1)}));else if(p.startsWith('**')&&p.length>4)o.push(h('strong',null,rich(p.slice(2,-2))));else if(R){p.replace(/[→➔➜]|->/g,'←').split(LAT).forEach((q,j)=>{if(q)o.push(j%2?h('bdi',{dir:'ltr',text:q}):q)})}else o.push(p)});return o}
 
@@ -392,8 +393,7 @@ slSyncs.push(syncH);
 tog.onclick=()=>{const nx=!bd.hidden;bd.hidden=nx;tog.setAttribute('aria-expanded',String(!nx));saveSet(storeKey,itemKey,defOpen?nx:!nx);if(!nx)syncH()};
 return card}
 function ovBlk(ov){
-const u=L.toLowerCase().startsWith('fa')?S.files:(ov.skim&&ov.skim.length===1?S.file:S.files);
-return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+u+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}),edBtn({path:p,startLine:1},p),cpBtn(p))))):null]})}
+return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+fileUnit(ov.skim.length)+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}),edBtn({path:p,startLine:1},p),cpBtn(p))))):null]})}
 function slBlk(sl,idx){
 const fK='rw-files:'+D.meta.headSha,core=[],sup=[];
 sl.files.forEach((it,i)=>{if((it.tier||'core')==='core')core.push([it,i]);else sup.push([it,i])});
@@ -403,8 +403,7 @@ const fmtProg=()=>[f(cnt())+'/'+f(core.length)+' '+S.coreUnit,sup.length?f(sup.l
 const pgEl=h('span',{class:'sl-prog',text:fmtProg()}),upd=()=>{pgEl.textContent=fmtProg()},fS=loadSet(fK);
 const mkLi=([it,i],chk)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i),ttl=h('strong',null,rich(it.role));return h('li',null,chk?chkBox(fK,sl.id+':'+i,c,fS,upd):null,h('div',null,h('div',{class:'role-row'},chk?h('label',{for:c},ttl):ttl,df.pill),P1(it.summary),df.body))};
 const fileUl=core.length?h('ul',{class:'chk'},core.map(x=>mkLi(x,1))):null;
-const u=L.toLowerCase().startsWith('fa')?S.files:(sup.length===1?S.file:S.files);
-const supEl=(sup.length||sl.testSummary)?h('details',{class:'sup'},h('summary',{text:S.supTests+(sup.length?' ('+f(sup.length)+' '+u+')':'')}),sl.testSummary?P1(sl.testSummary):null,sup.length?h('ul',{class:'sup-l'},sup.map(x=>mkLi(x,0))):null):null;
+const supEl=(sup.length||sl.testSummary)?h('details',{class:'sup'},h('summary',{text:S.supTests+(sup.length?' ('+f(sup.length)+' '+fileUnit(sup.length)+')':'')}),sl.testSummary?P1(sl.testSummary):null,sup.length?h('ul',{class:'sup-l'},sup.map(x=>mkLi(x,0))):null):null;
 return secCard({cls:'slice',id:'slice-'+sl.id,bId:'sl-body-'+sl.id,tit:[f(idx+1)+'. ',rich(sl.title)],storeKey:'rw-expanded:'+D.meta.headSha,itemKey:sl.id,defOpen:false,prog:pgEl,body:[sl.summary.map(p=>P1(p)),huBlk(sl.headsUp,'sl-'+sl.id),fileUl?h('div',{class:'sec-blk'},h('h3',{text:S.filesSec}),fileUl):null,supEl,qaBlk(sl.qa,sl.id)]})}
 function ccBlk(cc){
 if(!cc)return null;
@@ -428,7 +427,7 @@ if(D.crossCutting)(D.crossCutting.headsUp||[]).forEach(hu=>(hu.refs||[]).forEach
 CB={};uniq.forEach(p=>{const b=p.split('/').pop();CB[b]=(CB[b]||0)+1});
 const normEd=e=>e==='studio'?'android-studio':e;let sEd=null;try{sEd=localStorage.getItem('rw-editor');dView=localStorage.getItem('rw-diff-view')==='split'?'split':'unified'}catch(e){}const dEd=D.repo&&(D.repo.defaultEditor||D.repo.editor),pick=[sEd,dEd].map(normEd).find(e=>e&&VALID_ED.includes(e));if(pick)curEd=pick;
 root.classList.toggle('dv-split',dView==='split');
-const mdB=String(m.markdownPath||'').split('/').pop(),isFa=L.toLowerCase().startsWith('fa'),fileUnit=n=>isFa?S.files:(n===1?S.file:S.files),skimN=(D.overview&&D.overview.skim)?D.overview.skim.length:0,rawStats=m.rawStats,diffRaw=rawStats&&(rawStats.files!==m.stats.files||rawStats.added!==m.stats.added||rawStats.removed!==m.stats.removed),rawTip=diffRaw?S.rawTip+': '+f(rawStats.files)+' '+fileUnit(rawStats.files)+' (+'+f(rawStats.added)+' / -'+f(rawStats.removed)+')':null;
+const mdB=String(m.markdownPath||'').split('/').pop(),skimN=(D.overview&&D.overview.skim)?D.overview.skim.length:0,rawStats=m.rawStats,diffRaw=rawStats&&(rawStats.files!==m.stats.files||rawStats.added!==m.stats.added||rawStats.removed!==m.stats.removed),rawTip=diffRaw?S.rawTip+': '+f(rawStats.files)+' '+fileUnit(rawStats.files)+' (+'+f(rawStats.added)+' / -'+f(rawStats.removed)+')':null;
 const top=h('header',{class:'hdr'},h('div',{class:'row'},h('h1',null,rich(m.title)),h('div',{class:'actions'},editorCtl(),diffViewSeg(),themeCtl())),h('div',{class:'branch'},h('span',{text:S.branch+': '}),h('code',{class:'tag',dir:'ltr',text:m.branch}),h('span',{class:'arr',text:R?'←':'→'}),h('code',{class:'tag',dir:'ltr',text:m.base})),h('div',{class:'meta-line'},h('span',{title:rawTip},f(m.stats.files)+' '+fileUnit(m.stats.files)+' · ',h('bdi',{dir:'ltr',class:'add',text:'+'+m.stats.added}),' / ',h('bdi',{dir:'ltr',class:'del',text:'−'+m.stats.removed}),skimN?' · '+f(skimN)+' '+S.skimUnit:null),h('span',{text:'·'}),h('code',{dir:'ltr',title:S.shaHint,text:m.headSha}),mdB?h('span',{text:'·'}):null,mdB?h('code',{dir:'ltr',title:m.markdownPath,text:mdB}):null));
 const mainEl=h('main',null,ovBlk(D.overview),D.slices.map((sl,i)=>slBlk(sl,i)),ccBlk(D.crossCutting));
 mount(app,top,mainEl);syncAllH()}

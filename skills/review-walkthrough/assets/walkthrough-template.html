@@ -406,11 +406,12 @@ tog.onclick=()=>{const nx=!bd.hidden;bd.hidden=nx;tog.setAttribute('aria-expande
 return card}
 function ovBlk(ov){
 return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+fileUnit(ov.skim.length)+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}),edBtn({path:p,startLine:1},p),cpBtn(p))))):null]})}
-function slBlk(sl,idx,onGl){
+function slBlk(sl,idx,onGl,slP){
 const fK='rw-files:'+D.meta.headSha,core=[],sup=[],coreBoxes=[];
 sl.files.forEach((it,i)=>{if((it.tier||'core')==='core')core.push([it,i]);else sup.push([it,i])});
 const huLen=sl.headsUp?sl.headsUp.length:0;
-const cnt=()=>{const fs=loadSet(fK);return core.filter(([,i])=>fs.includes(sl.id+':'+i)).length};
+const cnt=(fs=loadSet(fK))=>core.filter(([,i])=>fs.includes(sl.id+':'+i)).length;
+if(slP)slP.push([cnt,core.length]);
 const fmtProg=d=>[f(d)+'/'+f(core.length)+' '+S.coreUnit,sup.length?f(sup.length)+' '+S.supUnit:null,huLen?f(huLen)+' '+S.huUnit:null].filter(Boolean).join(' · ');
 const pgEl=h('span',{class:'sl-prog'}),slChk=h('input',{class:'sl-chk',type:'checkbox',title:S.sliceChk,'aria-label':S.sliceChk,disabled:!core.length});
 const sync=u=>{const d=cnt();pgEl.textContent=fmtProg(d);setProg(pgEl,d,core.length);slChk.checked=core.length>0&&d===core.length;slChk.indeterminate=d>0&&d<core.length;if(u&&onGl)onGl()};
@@ -447,9 +448,9 @@ root.classList.toggle('dv-split',dView==='split');
 const mdB=String(m.markdownPath||'').split('/').pop(),skimN=(D.overview&&D.overview.skim)?D.overview.skim.length:0,rawStats=m.rawStats,diffRaw=rawStats&&(rawStats.files!==m.stats.files||rawStats.added!==m.stats.added||rawStats.removed!==m.stats.removed),rawTip=diffRaw?S.rawTip+': '+f(rawStats.files)+' '+fileUnit(rawStats.files)+' (+'+f(rawStats.added)+' / -'+f(rawStats.removed)+')':null;
 const glEl=h('span',{class:'gl-prog'});
 const top=h('header',{class:'hdr'},h('div',{class:'row'},h('h1',null,rich(m.title)),h('div',{class:'actions'},editorCtl(),diffViewSeg(),themeCtl())),h('div',{class:'branch'},h('span',{text:S.branch+': '}),h('code',{class:'tag',dir:'ltr',text:m.branch}),h('span',{class:'arr',text:R?'←':'→'}),h('code',{class:'tag',dir:'ltr',text:m.base})),h('div',{class:'meta-line'},h('span',{title:rawTip},f(m.stats.files)+' '+fileUnit(m.stats.files)+' · ',h('bdi',{dir:'ltr',class:'add',text:'+'+m.stats.added}),' / ',h('bdi',{dir:'ltr',class:'del',text:'−'+m.stats.removed}),skimN?' · '+f(skimN)+' '+S.skimUnit:null),h('span',{text:'·'}),h('code',{dir:'ltr',title:S.shaHint,text:m.headSha}),mdB?h('span',{text:'·'}):null,mdB?h('code',{dir:'ltr',title:m.markdownPath,text:mdB}):null,h('span',{text:'·'}),glEl));
-const fK='rw-files:'+m.headSha,syncGl=()=>{const fs=loadSet(fK);let d=0,t=0;D.slices.forEach(sl=>sl.files.forEach((it,i)=>{if((it.tier||'core')==='core'){t++;if(fs.includes(sl.id+':'+i))d++}}));glEl.textContent=S.rev+': '+f(d)+'/'+f(t);setProg(top,d,t)};
+const slP=[],syncGl=()=>{const fs=loadSet('rw-files:'+m.headSha);let d=0,t=0;slP.forEach(([c,n])=>{d+=c(fs);t+=n});glEl.textContent=S.rev+': '+f(d)+'/'+f(t);setProg(top,d,t)};
+const mainEl=h('main',null,ovBlk(D.overview),D.slices.map((sl,i)=>slBlk(sl,i,syncGl,slP)),ccBlk(D.crossCutting));
 syncGl();
-const mainEl=h('main',null,ovBlk(D.overview),D.slices.map((sl,i)=>slBlk(sl,i,syncGl)),ccBlk(D.crossCutting));
 mount(app,top,mainEl);syncAllH()}
 let _sk=false;
 addEventListener('resize',syncAllH);

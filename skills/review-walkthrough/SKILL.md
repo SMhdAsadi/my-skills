@@ -5,7 +5,7 @@ license: MIT
 compatibility: "git >= 2.0"
 metadata:
   author: SMhd
-  version: "4.5.0"
+  version: "4.6.0"
   tags:
     - git
     - code-review
@@ -214,7 +214,7 @@ The script:
 1. Validates the JSON against Schema v3 (`walkthrough_schema.py`).
 2. Enriches git metadata, resolves bare basenames against changed files in `git diff --name-only` across `overview.skim`, `slices[*].files`, `slices[*].headsUp[*].refs`, and `crossCutting.headsUp[*].refs`, and computes code-only headline `meta.stats` via `git diff --numstat` excluding `overview.skim` (setting `meta.rawStats` when totals differ, or preserving caller stats if no Git repo is available).
 3. Deterministically renders `review-walkthrough.md` with localized headings, anchors, `Heads Up` before `Core Files`, collapsed `<details>` `Supporting & Tests` drawers (with `testSummary`), and collapsed `<details>` for `Skim List`.
-4. Deterministically renders `review-walkthrough.html` (< 48 KB template, single-column scrollable layout with a non-sticky global header, sticky collapsible section headers, default-collapsed `Vertical Slices` showing `core`/`supporting`/`headsUp` counts, `Heads Up` before `Files`, collapsed-by-default `Supporting & Tests` drawer, collapsed-by-default `Inline Diff` previews toggled by clicking the `.ref-pill` itself with secondary `Open in IDE` and `Copy Path` icon buttons, `Open in IDE` and `Copy Path` buttons on `Skim List` rows, sticky collapsible diff headers, modified-line pairing, lightweight syntax highlighting, synced `Unified` / `Split` layout with auto-Unified for `added`/`deleted` files, multi-IDE selector, pure prose, and local Vazirmatn font support).
+4. Deterministically renders `review-walkthrough.html` (< 48 KB template, single-column scrollable layout with a non-sticky global header showing `Reviewed: X/Y` core progress and a `2px` bottom progress track, sticky collapsible section headers, default-collapsed `Vertical Slices` with a tri-state header checkbox and inset-filled `.sl-prog` pills showing `core`/`supporting`/`headsUp` counts and `--add` completion highlights, `Heads Up` before `Files`, collapsed-by-default `Supporting & Tests` drawer, collapsed-by-default `Inline Diff` previews toggled by clicking the `.ref-pill` itself with secondary `Open in IDE` and `Copy Path` icon buttons, `Open in IDE` and `Copy Path` buttons on `Skim List` rows, sticky collapsible diff headers, modified-line pairing, lightweight syntax highlighting, synced `Unified` / `Split` layout with auto-Unified for `added`/`deleted` files, multi-IDE selector, pure prose, and local Vazirmatn font support).
 5. Exits 0 and reports both file paths.
 
 ---

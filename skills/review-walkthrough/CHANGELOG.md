@@ -7,6 +7,14 @@ Each release is tagged `review-walkthrough-v<version>` and published on the [Rel
 
 ---
 
+## [4.6.0] - 2026-12-01
+
+### Added
+- **Tri-State Slice Header Checkbox (`walkthrough-template.html`):** Added `<input type="checkbox" class="sl-chk">` at the `inline-start` of every `Vertical Slice` header (`.sl-h`, sibling before `.sl-tog`) synced exclusively with that slice's `Core Files` checkboxes (`rw-files:<headSha>`). Supports unchecked (`0/N`), indeterminate (`1..N-1`), and checked (`N/N`) states, bulk-toggles all `Core Files` in the slice (without affecting `QA Check` checkboxes or collapsing/expanding the card), and stays disabled on `0`-core slices.
+- **Progress Pill Inset Fill & Completion Highlight (`walkthrough-template.html`):** Enhanced `.sl-prog` badges on both `Vertical Slices` (`Core Files`) and `Cross-Cutting` (`QA Check`) with a directional `inline-start` inset progress fill (`--p` via `::before`, respecting RTL/LTR) and a `--add` green completion highlight (`.sl-prog.done`) when `100%` checked.
+- **Global Header Review Progress Indicator (`walkthrough-template.html`):** Added a localized `Core Files` aggregate counter (`Reviewed: X/Y` / `بررسی‌شده: X/Y` with `tabular-nums` in `.gl-prog`) to the top `<header class="hdr">` metadata line and a `2px` progress track along the header's bottom divider (`.hdr::after`, filling from `inline-start` in `--accent` and shifting both track and counter to `--add` green via `.hdr.done` at `100%`), updated live from individual and slice-header checkboxes.
+- **Docs & Localization Sync (`references/html-walkthrough.md`, `SKILL.md`, `README.md`, `AGENTS.md`):** Documented `.sl-chk`, `.sl-prog` fill/completion states, `.gl-prog`/`.hdr::after`, and the `sliceChk`/`rev` localization keys (`en`/`fa`).
+
 ## [4.5.0] - 2026-12-01
 
 ### Added

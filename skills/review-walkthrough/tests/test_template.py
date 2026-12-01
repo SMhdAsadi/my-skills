@@ -2854,6 +2854,179 @@ console.log('SLICE_TRI_STATE_OK');
         )
         self.assertIn("SLICE_TRI_STATE_OK", res.stdout)
 
+    def test_progress_pill_fill_and_completion_highlight_in_node(self):
+        css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
+        self.assertRegex(css, r"\.sl-prog\{[^}]*position\s*:\s*relative[^}]*overflow\s*:\s*hidden")
+        self.assertRegex(
+            css,
+            r"\.sl-prog::before\{[^}]*inset-block\s*:\s*0[^}]*inset-inline-start\s*:\s*0[^}]*width\s*:\s*var\(--p,\s*0%\)",
+        )
+        self.assertRegex(css, r"\.sl-prog\.done\{[^}]*color\s*:\s*var\(--add\)")
+        self.assertRegex(css, r"\.sl-prog\.done::before\{[^}]*display\s*:\s*none")
+        self.assertNotIn("box-shadow", css)
+
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"] = [
+            {
+                "role": "Core A",
+                "path": "src/auth/a.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core A.",
+            },
+            {
+                "role": "Core B",
+                "path": "src/auth/b.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core B.",
+            },
+            {
+                "role": "Core C",
+                "path": "src/auth/c.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core C.",
+            },
+        ]
+        payload["slices"].append(
+            {
+                "id": "supporting-only",
+                "title": "Supporting only slice",
+                "summary": ["Only test files."],
+                "files": [
+                    {
+                        "role": "Test helper",
+                        "path": "src/auth/test.ts",
+                        "startLine": 1,
+                        "endLine": 5,
+                        "tier": "test",
+                        "summary": "Test helper.",
+                    }
+                ],
+            }
+        )
+        payload["crossCutting"]["qa"] = ["Verify lock timeout.", "Verify retry backoff."]
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+const slices = appEl.querySelectorAll('.slice');
+const s1 = slices[0], s2 = slices[1], s3 = slices[2];
+const s1Prog = s1.querySelector('.sl-prog');
+const s2Prog = s2.querySelector('.sl-prog');
+const s3Prog = s3.querySelector('.sl-prog');
+const ccProg = appEl.querySelector('.cc').querySelector('.sl-prog');
+
+// 1. Initial 0% state: --p is 0%, no .done class (including 0-core slice)
+for (const [label, el] of [['slice1', s1Prog], ['slice2', s2Prog], ['slice3', s3Prog], ['crossCutting', ccProg]]) {{
+  if (el.style['--p'] !== '0%') throw new Error(label + ' initial --p expected 0%, got ' + el.style['--p']);
+  if (el.classList.contains('done')) throw new Error(label + ' must not have .done initially');
+}}
+
+// 2. Slice 1 individual Core Files: 1/3 -> 33%, 2/3 -> 67%, 3/3 -> 100% + .done, uncheck -> 67% & removes .done
+const s1Boxes = s1.querySelector('.sl-body').querySelectorAll('ul.chk')[0].querySelectorAll('input');
+s1Boxes[0].checked = true; s1Boxes[0].onchange();
+if (s1Prog.style['--p'] !== '33%' || s1Prog.classList.contains('done')) {{
+  throw new Error('Expected 33% and no .done at 1/3, got ' + s1Prog.style['--p'] + ' / ' + s1Prog.className);
+}}
+s1Boxes[1].checked = true; s1Boxes[1].onchange();
+if (s1Prog.style['--p'] !== '67%' || s1Prog.classList.contains('done')) {{
+  throw new Error('Expected 67% and no .done at 2/3, got ' + s1Prog.style['--p'] + ' / ' + s1Prog.className);
+}}
+s1Boxes[2].checked = true; s1Boxes[2].onchange();
+if (s1Prog.style['--p'] !== '100%' || !s1Prog.classList.contains('done')) {{
+  throw new Error('Expected 100% and .done at 3/3, got ' + s1Prog.style['--p'] + ' / ' + s1Prog.className);
+}}
+s1Boxes[1].checked = false; s1Boxes[1].onchange();
+if (s1Prog.style['--p'] !== '67%' || s1Prog.classList.contains('done')) {{
+  throw new Error('Expected revert to 67% and no .done on uncheck, got ' + s1Prog.style['--p'] + ' / ' + s1Prog.className);
+}}
+
+// 3. Slice 1 bulk toggle (.sl-chk): indeterminate -> 100% + .done; checked -> 0% without .done
+const s1Chk = s1.querySelector('.sl-chk');
+s1Chk.onchange();
+if (s1Prog.style['--p'] !== '100%' || !s1Prog.classList.contains('done')) {{
+  throw new Error('Expected 100% and .done after bulk check, got ' + s1Prog.style['--p'] + ' / ' + s1Prog.className);
+}}
+s1Chk.onchange();
+if (s1Prog.style['--p'] !== '0%' || s1Prog.classList.contains('done')) {{
+  throw new Error('Expected 0% and no .done after bulk uncheck, got ' + s1Prog.style['--p'] + ' / ' + s1Prog.className);
+}}
+
+// 4. Cross-Cutting QA Check pill: 1/2 -> 50%, 2/2 -> 100% + .done, uncheck -> 50% without .done
+const ccBoxes = appEl.querySelector('.cc').querySelectorAll('ul.chk')[0].querySelectorAll('input');
+ccBoxes[0].checked = true; ccBoxes[0].onchange();
+if (ccProg.style['--p'] !== '50%' || ccProg.classList.contains('done')) {{
+  throw new Error('Expected Cross-Cutting 50% without .done, got ' + ccProg.style['--p'] + ' / ' + ccProg.className);
+}}
+ccBoxes[1].checked = true; ccBoxes[1].onchange();
+if (ccProg.style['--p'] !== '100%' || !ccProg.classList.contains('done')) {{
+  throw new Error('Expected Cross-Cutting 100% with .done, got ' + ccProg.style['--p'] + ' / ' + ccProg.className);
+}}
+ccBoxes[0].checked = false; ccBoxes[0].onchange();
+if (ccProg.style['--p'] !== '50%' || ccProg.classList.contains('done')) {{
+  throw new Error('Expected Cross-Cutting revert to 50% without .done, got ' + ccProg.style['--p'] + ' / ' + ccProg.className);
+}}
+
+// 5. Reload persistence restores --p and .done on both slices and Cross-Cutting
+storage.set('rw-files:a1b2c3d', JSON.stringify(['token-refresh:0', 'session-eviction:0']));
+storage.set('rw-qa:a1b2c3d', JSON.stringify(['cross-cutting:0', 'cross-cutting:1']));
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+const relS1Prog = appEl.querySelectorAll('.slice')[0].querySelector('.sl-prog');
+const relS2Prog = appEl.querySelectorAll('.slice')[1].querySelector('.sl-prog');
+const relCcProg = appEl.querySelector('.cc').querySelector('.sl-prog');
+if (relS1Prog.style['--p'] !== '33%' || relS1Prog.classList.contains('done')) {{
+  throw new Error('Reload did not restore Slice 1 33% partial state: ' + relS1Prog.style['--p']);
+}}
+if (relS2Prog.style['--p'] !== '100%' || !relS2Prog.classList.contains('done')) {{
+  throw new Error('Reload did not restore Slice 2 100% .done state: ' + relS2Prog.style['--p'] + ' / ' + relS2Prog.className);
+}}
+if (relCcProg.style['--p'] !== '100%' || !relCcProg.classList.contains('done')) {{
+  throw new Error('Reload did not restore Cross-Cutting 100% .done state: ' + relCcProg.style['--p'] + ' / ' + relCcProg.className);
+}}
+
+// 6. RTL (fa) compatibility: --p and .done work identically in RTL
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+storage.clear();
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected RTL dir for fa');
+const faS1 = appEl.querySelectorAll('.slice')[0];
+const faS1Prog = faS1.querySelector('.sl-prog');
+faS1.querySelector('.sl-chk').onchange();
+if (faS1Prog.style['--p'] !== '100%' || !faS1Prog.classList.contains('done')) {{
+  throw new Error('RTL bulk check did not set 100% and .done');
+}}
+const faCcBoxes = appEl.querySelector('.cc').querySelectorAll('ul.chk')[0].querySelectorAll('input');
+faCcBoxes[0].checked = true; faCcBoxes[0].onchange();
+faCcBoxes[1].checked = true; faCcBoxes[1].onchange();
+const faCcProg = appEl.querySelector('.cc').querySelector('.sl-prog');
+if (faCcProg.style['--p'] !== '100%' || !faCcProg.classList.contains('done')) {{
+  throw new Error('RTL Cross-Cutting QA did not set 100% and .done');
+}}
+
+console.log('PILL_FILL_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node pill fill check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("PILL_FILL_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

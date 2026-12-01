@@ -97,7 +97,10 @@ ul.sup-l li:first-child{border-top:0;padding-top:0}
 .sl-tog:focus-visible{outline-offset:-2px}
 .sl-tit{flex:1;min-width:0;overflow-wrap:anywhere}
 .sl-ctl{display:inline-flex;align-items:center;gap:10px;flex:none}
-.sl-prog{font:600 12px var(--font);font-variant-numeric:tabular-nums;color:var(--text-muted);background:var(--code-bg);border:1px solid var(--border);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.sl-prog{position:relative;overflow:hidden;z-index:0;font:600 12px var(--font);font-variant-numeric:tabular-nums;color:var(--text-muted);background:var(--code-bg);border:1px solid var(--border);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.sl-prog::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:var(--p,0%);background:color-mix(in srgb,var(--accent) 16%,transparent);z-index:-1}
+.sl-prog.done{background:color-mix(in srgb,var(--add) 12%,var(--code-bg));border-color:color-mix(in srgb,var(--add) 45%,var(--border));color:var(--add)}
+.sl-prog.done::before{display:none}
 .sl-tog svg{color:var(--text-muted);transition:transform .15s,color .15s}
 .sl-tog:hover svg{color:var(--text)}
 .sl-tog[aria-expanded=false] svg{transform:rotate(-90deg)}
@@ -384,9 +387,10 @@ function qaBlk(list,sk,onU){
 if(!list||!list.length)return null;
 const k='rw-qa:'+D.meta.headSha,sv=loadSet(k);
 return h('div',{class:'sec-blk'},h('h3',{text:S.test}),h('ul',{class:'chk'},list.map((q,i)=>{const c='qa-'+sk+'-'+i;return h('li',null,chkBox(k,sk+':'+i,c,sv,onU),h('div',null,h('label',{for:c},rich(q))))})))}
+const setProg=(el,d,t)=>{el.style.setProperty('--p',(t?Math.round(d*100/t):0)+'%');el.classList.toggle('done',t>0&&d===t)};
 function mkProg(tot,cntFn){
-const el=h('span',{class:'sl-prog',text:f(cntFn())+'/'+f(tot)});
-return{el,upd:()=>{el.textContent=f(cntFn())+'/'+f(tot)}}}
+const el=h('span',{class:'sl-prog'}),upd=()=>{const d=cntFn();el.textContent=f(d)+'/'+f(tot);setProg(el,d,tot)};
+upd();return{el,upd}}
 function secCard({cls,id,bId,tit,body,storeKey,itemKey,defOpen,prog,pre}){
 const sv=loadSet(storeKey),col=defOpen?sv.includes(itemKey):!sv.includes(itemKey);
 const bd=h('div',{class:'sl-body',id:bId},body);bd.hidden=col;
@@ -405,7 +409,7 @@ const huLen=sl.headsUp?sl.headsUp.length:0;
 const cnt=()=>{const fs=loadSet(fK);return core.filter(([,i])=>fs.includes(sl.id+':'+i)).length};
 const fmtProg=d=>[f(d)+'/'+f(core.length)+' '+S.coreUnit,sup.length?f(sup.length)+' '+S.supUnit:null,huLen?f(huLen)+' '+S.huUnit:null].filter(Boolean).join(' · ');
 const pgEl=h('span',{class:'sl-prog'}),slChk=h('input',{class:'sl-chk',type:'checkbox',title:S.sliceChk,'aria-label':S.sliceChk,disabled:!core.length});
-const sync=()=>{const d=cnt();pgEl.textContent=fmtProg(d);slChk.checked=core.length>0&&d===core.length;slChk.indeterminate=d>0&&d<core.length};
+const sync=()=>{const d=cnt();pgEl.textContent=fmtProg(d);setProg(pgEl,d,core.length);slChk.checked=core.length>0&&d===core.length;slChk.indeterminate=d>0&&d<core.length};
 slChk.onclick=e=>e.stopPropagation();
 slChk.onchange=()=>{if(!core.length)return;const want=cnt()<core.length;saveSet(fK,core.map(([,i])=>sl.id+':'+i),want);coreBoxes.forEach(cb=>cb.checked=want);sync()};
 const fS=loadSet(fK);

@@ -32,6 +32,7 @@ function makeEl(tag) {
     value: '',
     selected: false,
     checked: false,
+    indeterminate: false,
     disabled: false,
     hidden: false,
     offsetHeight: 0,
@@ -487,7 +488,7 @@ if (savedExpanded.length !== 1 || savedExpanded[0] !== 'token-refresh') {{
 }}
 
 // Check file 0 in Slice 1 -> updates progress, never auto-collapses, does not affect Slice 2
-const s1Checks = sliceEls[0].querySelectorAll('input');
+const s1Checks = sliceEls[0].querySelector('.sl-body').querySelectorAll('input');
 s1Checks[0].checked = true;
 s1Checks[0].onchange();
 if (s1Prog.textContent !== '1/1 core · 1 heads up') throw new Error('Expected Slice 1 progress "1/1 core · 1 heads up" after check, got ' + s1Prog.textContent);
@@ -512,7 +513,7 @@ if (reloadedSlices[0].querySelector('.sl-prog').textContent !== '1/1 core · 1 h
 if (reloadedSlices[1].querySelector('.sl-tog').getAttribute('aria-expanded') !== 'false' || reloadedSlices[1].querySelector('.sl-body').hidden !== true) {{
   throw new Error('Slice 2 should remain collapsed');
 }}
-if (reloadedSlices[1].querySelector('input').checked !== false) {{
+if (reloadedSlices[1].querySelector('.sl-body').querySelector('input').checked !== false) {{
   throw new Error('Slice 2 same-path file must remain unchecked');
 }}
 // Collapse Slice 1 again -> removes from rw-expanded:a1b2c3d
@@ -614,7 +615,7 @@ appEl.children = [];
 vm.runInNewContext(patched, sandbox);
 
 // 3c. QA persistence across slice & crossCutting, duplicate basename disambiguation, IDE URLs, print beforeprint/afterprint, & RTL
-const s1QaCheck = reloadedSlices[0].querySelectorAll('input')[1];
+const s1QaCheck = reloadedSlices[0].querySelector('.sl-body').querySelectorAll('input')[1];
 s1QaCheck.checked = true;
 s1QaCheck.onchange();
 const ccQaCheck = appEl.querySelector('.cc').querySelector('input');
@@ -2600,6 +2601,258 @@ console.log('SKIM_ACTIONS_OK');
             f"Node skim actions check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("SKIM_ACTIONS_OK", res.stdout)
+
+    def test_slice_header_tri_state_checkbox_in_node(self):
+        css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
+        self.assertRegex(css, r"\.sl-h\{[^}]*display\s*:\s*flex[^}]*align-items\s*:\s*center")
+        self.assertRegex(css, r"\.sl-h:has\(>\.sl-chk\)\{[^}]*padding-inline-start\s*:\s*24px")
+        self.assertRegex(css, r"\.sl-tog\{[^}]*flex\s*:\s*1[^}]*min-width\s*:\s*0")
+        self.assertIn(".sl-chk", css)
+
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"] = [
+            {
+                "role": "Core A",
+                "path": "src/auth/a.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core file A.",
+            },
+            {
+                "role": "Core B",
+                "path": "src/auth/b.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core file B.",
+            },
+            {
+                "role": "Core C",
+                "path": "src/auth/c.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "summary": "Core file C (default tier).",
+            },
+            {
+                "role": "Supporting D",
+                "path": "src/auth/d.ts",
+                "startLine": 1,
+                "endLine": 5,
+                "tier": "supporting",
+                "summary": "Supporting file D.",
+            },
+        ]
+        payload["slices"].append(
+            {
+                "id": "supporting-only",
+                "title": "Supporting only slice",
+                "summary": ["Contains only supporting files."],
+                "files": [
+                    {
+                        "role": "Test helper",
+                        "path": "src/auth/test.ts",
+                        "startLine": 1,
+                        "endLine": 5,
+                        "tier": "test",
+                        "summary": "Test helper.",
+                    }
+                ],
+            }
+        )
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+// 1. Overview and Cross-Cutting headers must NOT have .sl-chk
+if (appEl.querySelector('.ov').querySelector('.sl-chk')) {{
+  throw new Error('Overview must not render .sl-chk');
+}}
+if (appEl.querySelector('.cc').querySelector('.sl-chk')) {{
+  throw new Error('Cross-Cutting must not render .sl-chk');
+}}
+
+// 2. Every Vertical Slice header has .sl-chk as direct sibling BEFORE button.sl-tog (never nested inside button)
+const slices = appEl.querySelectorAll('.slice');
+if (slices.length !== 3) throw new Error('Expected 3 slices');
+for (const sl of slices) {{
+  const hdr = sl.querySelector('h2.sl-h');
+  const chk = hdr && hdr.querySelector('input.sl-chk');
+  const tog = hdr && hdr.querySelector('button.sl-tog');
+  if (!chk || !tog) throw new Error('Slice header missing input.sl-chk or button.sl-tog');
+  if (tog.querySelector('.sl-chk')) throw new Error('.sl-chk must NEVER be nested inside button.sl-tog');
+  if (hdr.children.indexOf(chk) !== 0 || hdr.children.indexOf(tog) !== 1) {{
+    throw new Error('.sl-chk must be direct sibling before button.sl-tog in .sl-h');
+  }}
+  if (chk.getAttribute('type') !== 'checkbox') throw new Error('.sl-chk must have type=checkbox');
+  if (chk.getAttribute('aria-label') !== 'Mark slice files reviewed' || chk.getAttribute('title') !== 'Mark slice files reviewed') {{
+    throw new Error('Expected English aria-label/title on .sl-chk, got ' + chk.getAttribute('aria-label'));
+  }}
+}}
+
+// Slice with 0 core files has disabled .sl-chk (unchecked, not indeterminate)
+const s3Chk = slices[2].querySelector('h2.sl-h').querySelector('.sl-chk');
+if (!s3Chk.disabled || s3Chk.checked !== false || s3Chk.indeterminate !== false) {{
+  throw new Error('Slice with 0 core files should have disabled unchecked .sl-chk');
+}}
+
+// 3. Tri-state transitions via individual Core Files checkboxes
+const s1 = slices[0];
+const s1Hdr = s1.querySelector('h2.sl-h');
+const s1Chk = s1Hdr.querySelector('.sl-chk');
+const s1Tog = s1Hdr.querySelector('.sl-tog');
+const s1Body = s1.querySelector('.sl-body');
+const s1Prog = s1.querySelector('.sl-prog');
+const s1CoreBoxes = s1Body.querySelectorAll('ul.chk')[0].querySelectorAll('input');
+const s1QaBoxes = s1Body.querySelectorAll('ul.chk')[1].querySelectorAll('input');
+if (s1CoreBoxes.length !== 3 || s1QaBoxes.length !== 1) {{
+  throw new Error('Expected 3 core checkboxes and 1 QA checkbox in slice 1');
+}}
+if (s1Chk.checked !== false || s1Chk.indeterminate !== false) {{
+  throw new Error('Initial .sl-chk must be unchecked and not indeterminate');
+}}
+
+// Check 1/3 -> indeterminate
+s1CoreBoxes[0].checked = true;
+s1CoreBoxes[0].onchange();
+if (s1Chk.checked !== false || s1Chk.indeterminate !== true) {{
+  throw new Error('1/3 core checked must set .sl-chk indeterminate=true, checked=false');
+}}
+if (s1Prog.textContent !== '1/3 core · 1 supporting · 1 heads up') {{
+  throw new Error('Unexpected progress at 1/3: ' + s1Prog.textContent);
+}}
+
+// Check 2/3 -> still indeterminate
+s1CoreBoxes[1].checked = true;
+s1CoreBoxes[1].onchange();
+if (s1Chk.checked !== false || s1Chk.indeterminate !== true) {{
+  throw new Error('2/3 core checked must keep .sl-chk indeterminate=true, checked=false');
+}}
+
+// Check 3/3 -> checked, not indeterminate
+s1CoreBoxes[2].checked = true;
+s1CoreBoxes[2].onchange();
+if (s1Chk.checked !== true || s1Chk.indeterminate !== false) {{
+  throw new Error('3/3 core checked must set .sl-chk checked=true, indeterminate=false');
+}}
+
+// Uncheck 1 -> back to indeterminate
+s1CoreBoxes[1].checked = false;
+s1CoreBoxes[1].onchange();
+if (s1Chk.checked !== false || s1Chk.indeterminate !== true) {{
+  throw new Error('Unchecking from 3/3 to 2/3 must restore indeterminate=true, checked=false');
+}}
+
+// 4. Clicking .sl-chk when indeterminate checks ALL core files, leaves slice collapsed, leaves QA untouched
+if (s1Tog.getAttribute('aria-expanded') !== 'false' || s1Body.hidden !== true) {{
+  throw new Error('Slice 1 should still be collapsed before bulk toggle');
+}}
+s1Chk.onchange();
+if (s1Chk.checked !== true || s1Chk.indeterminate !== false) {{
+  throw new Error('Clicking indeterminate .sl-chk must check all core files');
+}}
+if (s1CoreBoxes.some(cb => cb.checked !== true)) {{
+  throw new Error('Expected all 3 core file checkboxes checked after bulk toggle from indeterminate');
+}}
+if (s1QaBoxes[0].checked !== false) {{
+  throw new Error('Bulk toggle must NOT affect QA checkboxes');
+}}
+if (s1Tog.getAttribute('aria-expanded') !== 'false' || s1Body.hidden !== true) {{
+  throw new Error('Clicking .sl-chk must NEVER expand or collapse the slice');
+}}
+if (s1Prog.textContent !== '3/3 core · 1 supporting · 1 heads up') {{
+  throw new Error('Expected 3/3 core progress after bulk check, got ' + s1Prog.textContent);
+}}
+const savedAfterBulkCheck = JSON.parse(storage.get('rw-files:a1b2c3d') || '[]');
+if (savedAfterBulkCheck.length !== 3) {{
+  throw new Error('Expected 3 persisted keys in rw-files:a1b2c3d, got ' + JSON.stringify(savedAfterBulkCheck));
+}}
+
+// 5. Clicking .sl-chk when fully checked unchecks ALL core files, leaves slice collapsed
+s1Chk.onchange();
+if (s1Chk.checked !== false || s1Chk.indeterminate !== false) {{
+  throw new Error('Clicking checked .sl-chk must uncheck all core files');
+}}
+if (s1CoreBoxes.some(cb => cb.checked !== false)) {{
+  throw new Error('Expected all 3 core file checkboxes unchecked after bulk uncheck');
+}}
+if (s1Tog.getAttribute('aria-expanded') !== 'false' || s1Body.hidden !== true) {{
+  throw new Error('Clicking .sl-chk to uncheck must NEVER expand or collapse the slice');
+}}
+if (s1Prog.textContent !== '0/3 core · 1 supporting · 1 heads up') {{
+  throw new Error('Expected 0/3 core progress after bulk uncheck, got ' + s1Prog.textContent);
+}}
+
+// 6. Clicking .sl-chk when unchecked checks all core files; clicking .sl-tog expands/collapses without toggling .sl-chk
+s1Chk.onchange();
+if (s1Chk.checked !== true || s1CoreBoxes.some(cb => !cb.checked)) {{
+  throw new Error('Clicking unchecked .sl-chk must check all core files');
+}}
+s1Tog.onclick();
+if (s1Tog.getAttribute('aria-expanded') !== 'true' || s1Body.hidden !== false) {{
+  throw new Error('Clicking .sl-tog must expand slice');
+}}
+if (s1Chk.checked !== true || s1Chk.indeterminate !== false) {{
+  throw new Error('Clicking .sl-tog must not toggle .sl-chk');
+}}
+s1Tog.onclick();
+if (s1Tog.getAttribute('aria-expanded') !== 'false' || s1Body.hidden !== true || s1Chk.checked !== true) {{
+  throw new Error('Clicking .sl-tog to collapse must preserve .sl-chk state');
+}}
+
+// 7. Reload persistence: Slice 1 partial (1/3 -> indeterminate), Slice 2 checked (1/1 -> checked), Slice 3 unchecked
+storage.set('rw-files:a1b2c3d', JSON.stringify(['token-refresh:0', 'session-eviction:0']));
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+const relSlices = appEl.querySelectorAll('.slice');
+const r1Chk = relSlices[0].querySelector('.sl-chk');
+const r2Chk = relSlices[1].querySelector('.sl-chk');
+const r3Chk = relSlices[2].querySelector('.sl-chk');
+if (r1Chk.checked !== false || r1Chk.indeterminate !== true) {{
+  throw new Error('Reload did not restore Slice 1 indeterminate state');
+}}
+if (r2Chk.checked !== true || r2Chk.indeterminate !== false) {{
+  throw new Error('Reload did not restore Slice 2 checked state');
+}}
+if (r3Chk.checked !== false || r3Chk.indeterminate !== false) {{
+  throw new Error('Reload did not restore Slice 3 unchecked state');
+}}
+
+// 8. RTL (fa) localization and tri-state behavior
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+storage.clear();
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected RTL dir for fa');
+const faS1 = appEl.querySelectorAll('.slice')[0];
+const faChk = faS1.querySelector('.sl-chk');
+if (faChk.getAttribute('aria-label') !== 'علامت‌گذاری فایل‌های این بخش' || faChk.getAttribute('title') !== 'علامت‌گذاری فایل‌های این بخش') {{
+  throw new Error('Expected Persian aria-label/title on .sl-chk, got ' + faChk.getAttribute('aria-label'));
+}}
+faChk.onchange();
+if (faChk.checked !== true || faChk.indeterminate !== false) {{
+  throw new Error('RTL bulk check failed');
+}}
+if (faS1.querySelector('.sl-prog').textContent !== '۳/۳ اصلی · ۱ پشتیبان · ۱ نکته حساس') {{
+  throw new Error('Unexpected Persian progress after bulk check: ' + faS1.querySelector('.sl-prog').textContent);
+}}
+
+console.log('SLICE_TRI_STATE_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node slice tri-state check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("SLICE_TRI_STATE_OK", res.stdout)
 
 
 if __name__ == "__main__":

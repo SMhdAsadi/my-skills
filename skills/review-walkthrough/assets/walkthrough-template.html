@@ -74,7 +74,9 @@ ul.chk,ul.pl{list-style:none;margin:0;padding:0}
 ul.chk li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--border);align-items:flex-start}
 ul.chk li:first-child{border-top:0;padding-top:0}
 ul.chk li>div{min-width:0;flex:1}
-ul.chk input{width:18px;height:18px;margin-top:.3em;accent-color:var(--accent);flex:none;cursor:pointer}
+ul.chk input,.sl-chk{width:18px;height:18px;accent-color:var(--accent);flex:none;cursor:pointer}
+ul.chk input{margin-top:.3em}
+.sl-chk{margin:0}.sl-chk:disabled{opacity:.45;cursor:default}
 ul.chk label{cursor:pointer}
 .role-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
 ul.pl li{padding-inline-start:16px;position:relative;margin-bottom:8px}
@@ -87,9 +89,11 @@ details.sup>p{margin:10px 0 6px}
 ul.sup-l{list-style:none;margin:10px 0 0;padding:0}
 ul.sup-l li{padding:10px 0;border-top:1px solid var(--border)}
 ul.sup-l li:first-child{border-top:0;padding-top:0}
-.sl-h{position:sticky;top:0;z-index:2;background:var(--surface);margin:0;border-radius:7px}
+.sl-h{position:sticky;top:0;z-index:2;background:var(--surface);margin:0;border-radius:7px;display:flex;align-items:center}
+.sl-h:has(>.sl-chk){padding-inline-start:24px}
 .sl-h:has(>[aria-expanded=true]){border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}
-.sl-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 24px;background:none;border:0;border-radius:inherit;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.sl-tog{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 24px;background:none;border:0;border-radius:inherit;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.sl-h:has(>.sl-chk) .sl-tog{padding-inline-start:12px}
 .sl-tog:focus-visible{outline-offset:-2px}
 .sl-tit{flex:1;min-width:0;overflow-wrap:anywhere}
 .sl-ctl{display:inline-flex;align-items:center;gap:10px;flex:none}
@@ -152,8 +156,8 @@ const EDITORS=['vscode','cursor','windsurf','zed','android-studio','goland','ide
 const VALID_ED=['vscode','vscode-insiders','cursor','windsurf','vscodium','zed','idea','goland','android-studio','studio','webstorm','pycharm','copy'];
 const ED_LABELS={vscode:'VS Code','vscode-insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',zed:'Zed','android-studio':'Android Studio',goland:'GoLand',webstorm:'WebStorm',pycharm:'PyCharm',idea:'JetBrains',copy:'Copy Only'};
 const I={
-en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Core Files',supTests:'Supporting & Tests',coreUnit:'core',supUnit:'supporting',huUnit:'heads up',skim:'Skim',skimUnit:'skim',rawTip:'Total incl. skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split',collapseDiff:'Collapse diff',singleSideTip:'Single-sided diff — added or deleted files always use Unified'},
-fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌های اصلی',supTests:'فایل‌های پشتیبان و تست‌ها',coreUnit:'اصلی',supUnit:'پشتیبان',huUnit:'نکته حساس',skim:'بررسی گذرا',skimUnit:'گذرا',rawTip:'مجموع با فایل‌های گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم',collapseDiff:'بستن تغییرات',singleSideTip:'تغییرات یک‌طرفه — فایل‌های اضافه‌شده یا حذف‌شده همیشه یکپارچه نمایش داده می‌شوند'}
+en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Core Files',supTests:'Supporting & Tests',coreUnit:'core',supUnit:'supporting',huUnit:'heads up',skim:'Skim',skimUnit:'skim',rawTip:'Total incl. skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split',collapseDiff:'Collapse diff',singleSideTip:'Single-sided diff — added or deleted files always use Unified',sliceChk:'Mark slice files reviewed'},
+fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌های اصلی',supTests:'فایل‌های پشتیبان و تست‌ها',coreUnit:'اصلی',supUnit:'پشتیبان',huUnit:'نکته حساس',skim:'بررسی گذرا',skimUnit:'گذرا',rawTip:'مجموع با فایل‌های گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم',collapseDiff:'بستن تغییرات',singleSideTip:'تغییرات یک‌طرفه — فایل‌های اضافه‌شده یا حذف‌شده همیشه یکپارچه نمایش داده می‌شوند',sliceChk:'علامت‌گذاری فایل‌های این بخش'}
 };
 
 const P={open:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',sys:'M4 5h16v10H4zM9 19h6M12 15v4',sun:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 13A8 8 0 0 1 11 4a8 8 0 1 0 9 9z',copy:'M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2zM4 8H2v12a2 2 0 0 0 2 2h12v-2H4V8z',chev:'M6 9l6 6 6-6'};
@@ -383,11 +387,11 @@ return h('div',{class:'sec-blk'},h('h3',{text:S.test}),h('ul',{class:'chk'},list
 function mkProg(tot,cntFn){
 const el=h('span',{class:'sl-prog',text:f(cntFn())+'/'+f(tot)});
 return{el,upd:()=>{el.textContent=f(cntFn())+'/'+f(tot)}}}
-function secCard({cls,id,bId,tit,body,storeKey,itemKey,defOpen,prog}){
+function secCard({cls,id,bId,tit,body,storeKey,itemKey,defOpen,prog,pre}){
 const sv=loadSet(storeKey),col=defOpen?sv.includes(itemKey):!sv.includes(itemKey);
 const bd=h('div',{class:'sl-body',id:bId},body);bd.hidden=col;
 const tog=h('button',{class:'sl-tog',type:'button','aria-expanded':String(!col),'aria-controls':bId},h('span',{class:'sl-tit'},tit),h('span',{class:'sl-ctl'},prog,icon('chev')));
-const slH=h('h2',{class:'sl-h'},tog),card=h('section',{class:'card '+cls,id},slH,bd);
+const slH=h('h2',{class:'sl-h'},pre,tog),card=h('section',{class:'card '+cls,id},slH,bd);
 const syncH=()=>{if(slH.offsetHeight&&card.style&&card.style.setProperty)card.style.setProperty('--sl-h',slH.offsetHeight+'px')};
 slSyncs.push(syncH);
 tog.onclick=()=>{const nx=!bd.hidden;bd.hidden=nx;tog.setAttribute('aria-expanded',String(!nx));saveSet(storeKey,itemKey,defOpen?nx:!nx);if(!nx)syncH()};
@@ -395,16 +399,21 @@ return card}
 function ovBlk(ov){
 return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+fileUnit(ov.skim.length)+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}),edBtn({path:p,startLine:1},p),cpBtn(p))))):null]})}
 function slBlk(sl,idx){
-const fK='rw-files:'+D.meta.headSha,core=[],sup=[];
+const fK='rw-files:'+D.meta.headSha,core=[],sup=[],coreBoxes=[];
 sl.files.forEach((it,i)=>{if((it.tier||'core')==='core')core.push([it,i]);else sup.push([it,i])});
 const huLen=sl.headsUp?sl.headsUp.length:0;
 const cnt=()=>{const fs=loadSet(fK);return core.filter(([,i])=>fs.includes(sl.id+':'+i)).length};
-const fmtProg=()=>[f(cnt())+'/'+f(core.length)+' '+S.coreUnit,sup.length?f(sup.length)+' '+S.supUnit:null,huLen?f(huLen)+' '+S.huUnit:null].filter(Boolean).join(' · ');
-const pgEl=h('span',{class:'sl-prog',text:fmtProg()}),upd=()=>{pgEl.textContent=fmtProg()},fS=loadSet(fK);
-const mkLi=([it,i],chk)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i),ttl=h('strong',null,rich(it.role));return h('li',null,chk?chkBox(fK,sl.id+':'+i,c,fS,upd):null,h('div',null,h('div',{class:'role-row'},chk?h('label',{for:c},ttl):ttl,df.pill),P1(it.summary),df.body))};
+const fmtProg=d=>[f(d)+'/'+f(core.length)+' '+S.coreUnit,sup.length?f(sup.length)+' '+S.supUnit:null,huLen?f(huLen)+' '+S.huUnit:null].filter(Boolean).join(' · ');
+const pgEl=h('span',{class:'sl-prog'}),slChk=h('input',{class:'sl-chk',type:'checkbox',title:S.sliceChk,'aria-label':S.sliceChk,disabled:!core.length});
+const sync=()=>{const d=cnt();pgEl.textContent=fmtProg(d);slChk.checked=core.length>0&&d===core.length;slChk.indeterminate=d>0&&d<core.length};
+slChk.onclick=e=>e.stopPropagation();
+slChk.onchange=()=>{if(!core.length)return;const want=cnt()<core.length,s=new Set(loadSet(fK));core.forEach(([,i])=>{const k=sl.id+':'+i;want?s.add(k):s.delete(k)});try{localStorage.setItem(fK,JSON.stringify([...s]))}catch(e){}coreBoxes.forEach(cb=>cb.checked=want);sync()};
+const fS=loadSet(fK);
+const mkLi=([it,i],chk)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i),ttl=h('strong',null,rich(it.role)),cb=chk?chkBox(fK,sl.id+':'+i,c,fS,sync):null;if(cb)coreBoxes.push(cb);return h('li',null,cb,h('div',null,h('div',{class:'role-row'},chk?h('label',{for:c},ttl):ttl,df.pill),P1(it.summary),df.body))};
 const fileUl=core.length?h('ul',{class:'chk'},core.map(x=>mkLi(x,1))):null;
 const supEl=(sup.length||sl.testSummary)?h('details',{class:'sup'},h('summary',{text:S.supTests+(sup.length?' ('+f(sup.length)+' '+fileUnit(sup.length)+')':'')}),sl.testSummary?P1(sl.testSummary):null,sup.length?h('ul',{class:'sup-l'},sup.map(x=>mkLi(x,0))):null):null;
-return secCard({cls:'slice',id:'slice-'+sl.id,bId:'sl-body-'+sl.id,tit:[f(idx+1)+'. ',rich(sl.title)],storeKey:'rw-expanded:'+D.meta.headSha,itemKey:sl.id,defOpen:false,prog:pgEl,body:[sl.summary.map(p=>P1(p)),huBlk(sl.headsUp,'sl-'+sl.id),fileUl?h('div',{class:'sec-blk'},h('h3',{text:S.filesSec}),fileUl):null,supEl,qaBlk(sl.qa,sl.id)]})}
+sync();
+return secCard({cls:'slice',id:'slice-'+sl.id,bId:'sl-body-'+sl.id,tit:[f(idx+1)+'. ',rich(sl.title)],storeKey:'rw-expanded:'+D.meta.headSha,itemKey:sl.id,defOpen:false,prog:pgEl,pre:slChk,body:[sl.summary.map(p=>P1(p)),huBlk(sl.headsUp,'sl-'+sl.id),fileUl?h('div',{class:'sec-blk'},h('h3',{text:S.filesSec}),fileUl):null,supEl,qaBlk(sl.qa,sl.id)]})}
 function ccBlk(cc){
 if(!cc)return null;
 const q=cc.qa||[],qK='rw-qa:'+D.meta.headSha;

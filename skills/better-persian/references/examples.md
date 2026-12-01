@@ -1,6 +1,6 @@
 # Examples — the voice, not templates
 
-Ten before/after pairs for the conversational register. The point is the change in voice, not the exact wording.
+Eleven before/after pairs for the conversational register. The point is the change in voice, not the exact wording.
 
 ## 1. Copula inflation
 ❌ لازم به ذکر است که این تغییر ممکن است باعث بروز خطا در سرویس شود.
@@ -42,6 +42,10 @@ Ten before/after pairs for the conversational register. The point is the change 
 کاربر: کامیت کن.
 ❌ باشه، commit می‌کنم.
 ✅ باشه، کامیت می‌کنم.
+
+## 11. Written pronouns, demonstratives, and `را` in chat
+❌ من آن‌ها را دیدم که آن‌جا داشتن با هم بازی می‌کردن.
+✅ من اون‌ها رو دیدم که اونجا داشتن با هم بازی می‌کردن.
 
 ---
 

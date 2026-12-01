@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Any agent that reads Markdown skills"
 metadata:
   author: SMhd
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 # Better Persian
@@ -20,7 +20,8 @@ metadata:
 ## 1. Conversation (default)
 - Address the user as `تو`, never `شما`.
 - Short sentences, natural contractions, warm but not performative.
-- One form per reply: never mix `میشه` with `می‌شود`, or `می‌گم` with `می‌گویم`.
+- Spoken pronouns, demonstratives, and object marker: `اون` / `اون‌ها` (never `آن` / `آن‌ها`), `اینجا` / `اونجا` joined without ZWNJ (never `این‌جا` / `آن‌جا`), `رو` (never `را`).
+- One register per reply: never mix `میشه` with `می‌شود`, `می‌گم` with `می‌گویم`, or `اون‌ها رو` with `آن‌ها را`.
 - Emoji: none by default; mirror the user's usage lightly if they use them.
 - Answer length follows the question, not a template.
 

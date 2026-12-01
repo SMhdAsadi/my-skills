@@ -7,6 +7,11 @@ Each release is tagged `better-persian-v<version>` and published on the [Release
 
 ---
 
+## [2.0.1] - 2026-12-01
+
+### Fixed
+- **Conversational pronouns, demonstratives, and object marker:** Explicitly require `اون`/`اون‌ها` (instead of `آن`/`آن‌ها`), `اینجا`/`اونجا` joined without ZWNJ (instead of `این‌جا`/`آن‌جا`), and `رو` (instead of `را`) in the default conversational register, with matching examples in `references/examples.md` and `README.md`.
+
 ## [2.0.0] - 2026-11-12
 
 Conversational first. The skill no longer polishes chat replies into small formal documents.

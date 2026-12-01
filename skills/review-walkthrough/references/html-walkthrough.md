@@ -8,7 +8,7 @@ Authoritative spec for the HTML companion that `review-walkthrough` generates ne
 
 ## 1. Output Contract
 
-- One self-contained `.html` file: inline CSS and JS, no external requests, no CDN, no remote fonts (< 46 KB template size).
+- One self-contained `.html` file: inline CSS and JS, no external requests, no CDN, no remote fonts (< 48 KB template size).
 - The content is a JSON data block at the top of the file. The template (markup, CSS, JS) is static and is never rewritten per run. The authoring agent writes `review-walkthrough.json` as the single source of truth, and `scripts/build-walkthrough.py` deterministically compiles both `review-walkthrough.md` and `review-walkthrough.html`.
 - Language is the language of the user's first prompt, the same as the markdown, and is declared once in the JSON `lang` field. The template sets `<html lang>` and `dir` from it (RTL for `fa`, `ar`, `he`, `ur`, `ps`, `ku`, `yi`, `dv`). All layout uses logical properties, so flipping `dir` works automatically.
 - Without JavaScript the template shows a bilingual (English and Persian) `<noscript>` note pointing to the markdown file next to it (same basename, `.md`).
@@ -35,6 +35,7 @@ Authoritative spec for the HTML companion that `review-walkthrough` generates ne
     "base":         "base branch or commit (Latin, verbatim)",
     "headSha":      "short hash of the pinned HEAD",
     "stats":        { "files": 4, "added": 120, "removed": 30 },
+    "rawStats":     { "files": 6, "added": 450, "removed": 90 },
     "markdownPath": "optional, absolute path of the markdown walkthrough"
   },
   "repo": {
@@ -46,10 +47,10 @@ Authoritative spec for the HTML companion that `review-walkthrough` generates ne
   "crossCutting": { ... }
 }
 ```
-Numbers are plain numbers. The renderer formats counts in Persian digits for `fa` and shows diff stats as Latin digits inside one LTR isolate (`<bdi dir="ltr">`).
+Numbers are plain numbers. The renderer formats counts in Persian digits for `fa` and shows diff stats as Latin digits inside one LTR isolate (`<bdi dir="ltr">`). When `overview.skim` is non-empty and a Git repository is available at compile time, `Walkthrough Compiler` runs `git diff --numstat -M -z <base>...HEAD` to subtract `overview.skim` files from headline `meta.stats` and records the full branch totals in optional `meta.rawStats` (falling back gracefully to caller-provided `meta.stats` when no Git repo is accessible).
 
 ### Compiler-Injected HTML Diffs (HTML-only)
-- `review-walkthrough.json` stays diff-free. During compilation (`compile_walkthrough()`), `walkthrough_generator.py` extracts a deduplicated `diffs` map keyed by repo-relative `path` (for `slices[*].files`, `slices[*].headsUp[*].refs`, and `crossCutting.headsUp[*].refs`, skipping `overview.skim`) and injects it **only** into the HTML `#walkthrough-data` payload.
+- `review-walkthrough.json` stays diff-free. During compilation (`compile_walkthrough()`), `walkthrough_generator.py` extracts a deduplicated `diffs` map keyed by repo-relative `path` (for `slices[*].files` across all tiers — `core`, `supporting`, and `test` — plus `slices[*].headsUp[*].refs` and `crossCutting.headsUp[*].refs`, strictly skipping `overview.skim`) and injects it **only** into the HTML `#walkthrough-data` payload.
 - Extraction runs `git diff -U3 -M --no-color --no-ext-diff -c core.quotePath=false <base>...HEAD` (falling back to `<base>`), covering `added`, `deleted`, `modified`, and renamed files (`renamedFrom`), plus `binary: true` markers.
 - Size caps keep the standalone HTML fast: **400 lines / 32 KB per file** and **300 KB total** across all embedded diffs (oversized entries are marked `truncated: true, reason: "too_large"` with an IDE fallback notice).
 
@@ -65,23 +66,25 @@ Numbers are plain numbers. The renderer formats counts in Persian digits for `fa
 ### `slices` (required, 1..N)
 Each `Vertical Slice` object contains:
 ```
-"id":      unique kebab-case slug (^[a-z0-9]+(-[a-z0-9]+)*$), used for #slice-<id> anchors and localStorage keys
-"title":   non-empty string (no numeric character cap)
-"summary": non-empty array of 1..N prose paragraphs explaining this slice
-"files":   non-empty array of 1..N reading items, each:
-           { "role":      non-empty short noun phrase,
-             "path":      safe repo-relative path (forward slashes, no "./", "/", or ".."),
-             "startLine": int >= 1,
-             "endLine":   optional int >= startLine,
-             "status":    optional "modified" (default) | "added" | "deleted",
-             "summary":   non-empty pure prose (never starts with parenthesized path) }
-"headsUp": optional array of 0..N items, each:
-           { "title":   non-empty string,
-             "body":    non-empty pure prose (never starts with parenthesized path),
-             "refs":    non-empty array (1..N) of { path, startLine, endLine?, status? },
-             "extra":   optional array of non-empty strings,
-             "lookFor": optional non-empty string }
-"qa":      optional array of 0..N non-empty strings (manual QA Check scenarios)
+"id":          unique kebab-case slug (^[a-z0-9]+(-[a-z0-9]+)*$), used for #slice-<id> anchors and localStorage keys
+"title":       non-empty string (no numeric character cap)
+"summary":     non-empty array of 1..N prose paragraphs explaining this slice (multi-paragraph for non-trivial slices)
+"testSummary": optional non-empty pure-prose string summarizing slice test coverage (rendered inside Supporting & Tests)
+"files":       non-empty array of 1..N reading items, each:
+               { "role":      non-empty short noun phrase,
+                 "path":      safe repo-relative path (forward slashes, no "./", "/", or ".."),
+                 "startLine": int >= 1,
+                 "endLine":   optional int >= startLine,
+                 "status":    optional "modified" (default) | "added" | "deleted",
+                 "tier":      optional "core" (default) | "supporting" | "test",
+                 "summary":   non-empty pure prose (never starts with parenthesized path) }
+"headsUp":     optional array of 0..N items, each:
+               { "title":   non-empty string,
+                 "body":    non-empty pure prose (never starts with parenthesized path),
+                 "refs":    non-empty array (1..N) of { path, startLine, endLine?, status? },
+                 "extra":   optional array of non-empty strings,
+                 "lookFor": optional non-empty string }
+"qa":          optional array of 0..N non-empty strings (manual QA Check scenarios)
 ```
 Note:
 - The same `path` may appear in multiple slices with distinct `startLine`–`endLine` ranges when it serves distinct workflows.
@@ -166,12 +169,14 @@ When present, must contain at least one item in `headsUp` or `qa`:
 ## 3. Editor Links & Multi-IDE Support
 
 ### Rendering & Reference Pills
-- **Dedicated Reference Pills:** References in `Heads Up` items are rendered in a clean row of pills (`.ref-pill`) under the item header. Reading `Files` items render their reference pill directly beside their role inside `.role-row`.
-- **Pure Prose Guarantee:** `files[*].summary` and `headsUp[*].body` are 100% natural conversational prose. They never include leading parenthesized path mentions (e.g. no `(Bar.tsx:35): ...`).
-- **Display Label:** File links display the file's base name plus lines (`Bar.tsx:35-40`, or `Bar.tsx:35` when there is no `endLine`), with `direction:ltr; unicode-bidi:isolate`. The full `path:lines` text goes in the anchor's `title` and `aria-label`. The `href` always targets the full repo-relative path.
+- **Dedicated Reference Pills (Inline-First `.ref-pill`):** References in `Heads Up` items are rendered in a clean row of pills (`.ref-pill`) under the item header. Reading `Files` items (`Core Files` and `Supporting & Tests`) render their reference pill directly beside their role inside `.role-row`.
+- **Primary `Inline Diff` Toggle (`.rf-trig`):** Clicking the primary pill (`<button type="button" class="rf-trig">`, showing optional status dot + filename + line range) toggles the sibling `Inline Diff` panel ON/OFF (`aria-expanded`, `.ref-pill.open`).
+- **Secondary `Open in IDE` (`.ed-btn`) & `Copy Path` (`.cp-btn`):** Trailing icon buttons inside `.ref-pill` open the file in the active IDE or copy the repo-relative `path:startLine` (or `path:startLine-endLine`) to the clipboard. When `editor === "copy"` or `status === "deleted"`, `.ed-btn` stays hidden while `.rf-trig` and `.cp-btn` continue to work.
+- **`Skim List` Actions:** Each `overview.skim` row renders the repo-relative path (`dir="ltr"`) alongside `.ed-btn` (`Open in IDE`, hidden in `Copy Only` mode) and `.cp-btn` (`Copy Path`), with zero `Inline Diff` toggles and zero diff payload.
+- **Pure Prose Guarantee:** `files[*].summary`, `slices[*].testSummary`, and `headsUp[*].body` are 100% natural conversational prose. They never include leading parenthesized path mentions (e.g. no `(Bar.tsx:35): ...`).
+- **Display Label:** `.rf-trig` displays the file's base name plus lines (`Bar.tsx:35-40`, or `Bar.tsx:35` when there is no `endLine`), with `direction:ltr; unicode-bidi:isolate`. The full `path:lines` text goes in the button/link `title` and `aria-label`. The `.ed-btn` `href` always targets the full repo-relative path.
 - **Disambiguation:** When two refs across `slices` or `crossCutting` share a base name, the renderer displays the parent directory too (`…/topBar/TopBar.tsx:76`) to keep them immediately distinct.
-- **Status Dots:** A small status dot precedes the link for `added` (green, `--add`) and `deleted` (red, `--del`) files; `modified` shows no dot.
-- **1-Click Copy Path (`.cp-btn`):** Every reference pill includes a dedicated copy button that copies the repo-relative `path:startLine` (or `path:startLine-endLine`) directly to the clipboard.
+- **Status Dots:** A small status dot precedes the label for `added` (green, `--add`) and `deleted` (red, `--del`) files; `modified` shows no dot.
 
 ### Multi-IDE Header Selector
 The top header includes an editor selector dropdown allowing reviewers to choose their active IDE at any time:
@@ -195,7 +200,7 @@ The selected editor is saved across sessions in `localStorage["rw-editor"]`. Ini
 - **Normalization:** Root path backslashes convert to forward slashes; trailing slashes are stripped. Each path segment is percent-encoded via `encodeURIComponent` and rejoined with `/`. Only `startLine` is included in the URL.
 
 ### Fallbacks & Staleness
-- If `repo.root` is missing or the ref's `status` is `deleted`, the file renders as a non-link `<span>` with a muted label («حذف‌شده» / «Deleted»).
+- If `repo.root` is missing, `editor === "copy"`, or the ref's `status` is `deleted`, `.ed-btn` (`Open in IDE`) stays hidden; `deleted` pills also display a muted label («حذف‌شده» / «Deleted»).
 - The top header displays the pinned `headSha` with a tooltip (`shaHint`) reminding the reviewer that line numbers refer to commit `headSha` while editor links open the current working tree. There is no bottom `<footer>`.
 
 ---
@@ -227,14 +232,15 @@ The selected editor is saved across sessions in `localStorage["rw-editor"]`. Ini
 | Affects | بخش‌های تحت‌تأثیر |
 | Heads up | نکات حساس و ریسک‌ها |
 | Check | بررسی کنید |
-| Files | فایل‌ها |
+| Core Files | فایل‌های اصلی |
+| Supporting & Tests | فایل‌های پشتیبان و تست‌ها |
+| core / supporting / heads up / skim | اصلی / پشتیبان / نکته حساس / گذرا |
+| Total incl. skim | مجموع با فایل‌های گذرا |
 | Skim | بررسی گذرا |
 | What to test | مواردی که باید تست شوند |
 | Cross-cutting | نکات مشترک بین بخش‌ها |
 | Theme: System / Light / Dark | پوسته: خودکار / روشن / تیره |
 | Editor | ویرایشگر |
-| Open in browser | باز کردن در مرورگر |
-| Open in editor | باز کردن در ویرایشگر |
 | Copy path / Copied! | کپی مسیر / کپی شد! |
 | Added / Deleted | اضافه‌شده / حذف‌شده |
 | Invalid walkthrough data | داده‌های راهنما نامعتبر است |
@@ -253,7 +259,7 @@ The selected editor is saved across sessions in `localStorage["rw-editor"]`. Ini
 
 ## 5. Font (Vazirmatn & System UI Stack)
 
-The template delivers a lean footprint (< 46 KB total file size) with zero remote CDN dependencies and zero embedded base64 font blobs.
+The template delivers a lean footprint (< 48 KB total file size) with zero remote CDN dependencies and zero embedded base64 font blobs.
 
 - **Persian (`html:lang(fa)`):** Uses `@font-face` referencing local installations of Vazirmatn (`400` and `600`), with seamless fallback to native Arabic/Persian system fonts (`"Vazirmatn", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif`).
 - **Strict Language Scoping:** The Vazirmatn declaration is scoped strictly to `html:lang(fa)`.
@@ -309,27 +315,27 @@ The template delivers a lean footprint (< 46 KB total file size) with zero remot
 ## 8. Layout & Components
 
 - **Single-Column Scrollable Layout:** Centered container (`.wrap`, `max-width: 780px` by default; when `Split` diff view is active on viewports `> 960px`, `@media(min-width:961px)` widens `html.dv-split .wrap` up to `min(1280px, calc(100vw - 32px))` while keeping prose paragraphs capped at `max-width: 70ch`), **non-sticky global `<header class="hdr">`**, **zero `position: fixed` elements anywhere**, and **no bottom `<footer>`**. Cards use `padding: 0` and `overflow-x: clip` (never `overflow: hidden`) so sticky section headers work cleanly.
-- **Consolidated Top Header (`.hdr`):** Contains `meta.title`, open-in-browser icon button (`.icon-btn`, opening the walkthrough in the default browser with `target="_blank"` / `rel="noopener noreferrer"` using `location.href` or `file://` fallback from `meta.markdownPath`, plus `googlechrome:` fallback for `http:`/`https:` if `window.open` fails), IDE selector (`.ed-sel`), synced `Unified` / `Split` diff layout toggle (`.dv-btn`), theme toggle (`.seg`), branch tags (`branch ←/→ base`), diff stats, pinned `headSha` (with staleness tooltip), and `markdownPath` basename. Scrolls off-screen naturally as the reviewer reads.
+- **Consolidated Top Header (`.hdr`):** Contains `meta.title`, IDE selector (`.ed-sel`), synced `Unified` / `Split` diff layout toggle (`.dv-btn`), theme toggle (`.seg`), branch tags (`branch ←/→ base`), code-only diff stats (with `· N skim` badge when `overview.skim` is non-empty and a hover tooltip showing `meta.rawStats` when totals differ), pinned `headSha` (with staleness tooltip), and `markdownPath` basename. Scrolls off-screen naturally as the reviewer reads. (No open-in-browser button.)
 - **Collapsible Sticky Section Headers (`.sl-h` + `.sl-tog`):** `Overview`, every `Vertical Slice`, and `Cross-Cutting` share the same collapsible header pattern: `<h2 class="sl-h"><button type="button" class="sl-tog" aria-expanded="..." aria-controls="...">`. The entire header row (title, optional `.sl-prog`, and direction-aware chevron) is a single keyboard-accessible tap target, sticks cleanly at the top of the viewport (`position: sticky; top: 0; z-index: 2; background: var(--surface)`) while scrolling through an open card, and renders a bottom divider (`border-bottom: 1px solid var(--border)`) when expanded.
 - **Progress Pill (`.sl-prog`):** Uses `var(--font)` with `font-variant-numeric: tabular-nums` (not `var(--mono)`) so Persian digits (`۰/۳`) render in `Vazirmatn`.
-- **Overview Card (`.card.ov`):** Starts **expanded** on initial load (`body.hidden === false`, `aria-expanded="true"`), with manual collapse persisted in `localStorage["rw-collapsed:" + headSha]` under `'overview'`. Renders `overview.title`, optional `overview.summary` paragraphs, `affects`, optional `--warn`-bordered `split` callout (plus optional `boundaries` list), and a collapsed-by-default `<details class="skim">` for `overview.skim`.
-- **Collapsible Vertical Slices (`.card.slice`):** Every slice starts **collapsed** by default on initial load (`body.hidden === true`, `aria-expanded="false"`) so the collapsed slice headers themselves act as a compact scannable index (no `.qj` quick-jump strip).
+- **Overview Card (`.card.ov`):** Starts **expanded** on initial load (`body.hidden === false`, `aria-expanded="true"`), with manual collapse persisted in `localStorage["rw-collapsed:" + headSha]` under `'overview'`. Renders `overview.title`, optional `overview.summary` paragraphs, `affects`, optional `--warn`-bordered `split` callout (plus optional `boundaries` list), and a collapsed-by-default `<details class="skim">` for `overview.skim` (each row showing the path plus `Open in IDE` `.ed-btn` and `Copy Path` `.cp-btn` actions, with zero `Inline Diff`).
+- **Collapsible Vertical Slices (`.card.slice`):** Every slice starts **collapsed** by default on initial load (`body.hidden === true`, `aria-expanded="false"`) so the collapsed slice headers themselves act as a compact scannable index (no `.qj` quick-jump strip). Each slice header `.sl-prog` shows `done/coreCount core` alongside `supportingCount supporting` and `headsUpCount heads up` counts when non-zero.
   - Manual expansion state persists in `localStorage["rw-expanded:" + headSha]` as an array of expanded slice IDs. Checking off files or QA items **never** auto-expands or auto-collapses a slice.
-  - Inside each slice (`.sl-body`): prose `summary` → `Files` checklist (`localStorage["rw-files:" + headSha]` keyed by `"<sliceId>:<idx>"`, each `.ref-pill` embedding a collapsed-by-default icon-only `Inline Diff` toggle `.df-tog` beside `.cp-btn`) → optional `Heads Up` list (`.hu-item` with `--warn` inline-start border, dot, title, `.ref-row` pills with embedded per-ref icon-only `Inline Diff` toggles, prose `body`, optional `extra`, optional `lookFor` callout — no `category` label) → optional `QA Check` checklist (`localStorage["rw-qa:" + headSha]` keyed by `"<sliceId>:<idx>"`).
-- **Inline Diff Previews (`.df-tog`, `.df-body`):**
-  - Attached to every slice `Files` item and every `Heads Up` `.ref-pill` (in both `Vertical Slices` and `Cross-Cutting`), skipped on `Skim List`. Each `.ref-pill` embeds `.df-tog` as an icon-only button beside `.cp-btn` and highlights (`.ref-pill.open`) while its diff is open. Collapsed by default with ephemeral open state (resets on reload) and lazy DOM rendering on first open.
-  - `.df-body` uses `overflow-x: clip` so `.df-bar` sticks cleanly at `top: var(--sl-h)` directly beneath `.sl-h` (with `--sl-h` synced from `.sl-h.offsetHeight` on build, section open, diff open, layout switch, and resize). The left side of `.df-bar` is a `<button type="button" class="df-col">` that collapses the diff from any scroll position, restores scroll back below `.sl-h` if the anchor row scrolled above `.sl-h`, and returns focus to the triggering `.df-tog`.
+  - Inside each slice (`.sl-body`): prose `summary` → optional `Heads Up` list (`.hu-item` with `--warn` inline-start border, dot, title, `.ref-row` pills with `.rf-trig` diff toggles + `.ed-btn` + `.cp-btn`, prose `body`, optional `extra`, optional `lookFor` callout — no `category` label) → `Core Files` checklist (`tier === "core"` or omitted, `localStorage["rw-files:" + headSha]` keyed by `"<sliceId>:<idx>"`, each `.ref-pill` exposing `.rf-trig`, `.ed-btn`, and `.cp-btn`) → collapsed-by-default `<details class="supp">` `Supporting & Tests` drawer (rendered when at least one `supporting`/`test` file or `testSummary` exists, showing `testSummary` first followed by non-checkbox reference items with `.rf-trig`, `.ed-btn`, and `.cp-btn`) → optional `QA Check` checklist (`localStorage["rw-qa:" + headSha]` keyed by `"<sliceId>:<idx>"`).
+- **Inline Diff Previews (`.rf-trig`, `.df-body`):**
+  - Attached to every slice `Files` item (`Core Files` and `Supporting & Tests`) and every `Heads Up` `.ref-pill` (in both `Vertical Slices` and `Cross-Cutting`), skipped on `Skim List`. Clicking the primary `.rf-trig` pill toggles the diff panel ON/OFF and highlights `.ref-pill.open`, while `.ed-btn` and `.cp-btn` sit as trailing secondary icon buttons. Collapsed by default with ephemeral open state (resets on reload) and lazy DOM rendering on first open.
+  - `.df-body` uses `overflow-x: clip` so `.df-bar` sticks cleanly at `top: var(--sl-h)` directly beneath `.sl-h` (with `--sl-h` synced from `.sl-h.offsetHeight` on build, section open, diff open, layout switch, and resize). The left side of `.df-bar` is a `<button type="button" class="df-col">` that collapses the diff from any scroll position, restores scroll back below `.sl-h` if the anchor row scrolled above `.sl-h`, and returns focus to the triggering `.rf-trig`.
   - Scoped to `[startLine, endLine]` (against old line numbers when `status === "deleted"`) with `"Show full file diff"` / `"Show slice range"` / `"Show file diff"` controls when other hunks exist or the range has no changed lines. Oversized, binary, and unavailable diffs render a notice with an IDE fallback link (`.df-ide`, hidden in `Copy Only` mode).
   - Adjacent `-`/`+` lines pair by similarity into modified lines (`~` gutter + `.df-hd`/`.df-ha` intra-line highlights), leaving unpaired lines as pure `-`/`+`. A ~2.5–3 KB extension-aware lexical tokenizer highlights code using One Light and One Dark Pro `--sy-*` tokens built via DOM text nodes (no `innerHTML`).
   - Renders inside `dir="ltr"` containers (`unicode-bidi: isolate`) with `white-space: pre` and horizontal scroll (`overflow-x: auto`, zero soft wrapping). Synced `Unified` / `Split` view controls in `.hdr` and `.df-bar` persist in `localStorage["rw-diff-view"]` (default `'unified'`), and `Split` mode aligns `hk`, `ctx`, `del`, `add`, and `mod` rows across two side-by-side `.df-pane` panes. Completely `added` and `deleted` files auto-force `Unified` rendering (preserving `localStorage["rw-diff-view"]` and `html.dv-split`), keep `Unified` pressed, disable `Split` in `.df-bar` with a localized tooltip, and display an `Added` / `Deleted` badge.
 - **Cross-Cutting Card (`.card.cc`):** Rendered at the bottom only when `crossCutting` is present, starting **expanded** by default with manual collapse persisted in `localStorage["rw-collapsed:" + headSha]` under `'cross-cutting'`. Contains its `Heads Up` items and/or `QA Check` checklist (persisted in `localStorage["rw-qa:" + headSha]` keyed by `"cross-cutting:<idx>"`), and renders a live `.sl-prog` badge in its header whenever `qa` is non-empty.
-- **Print Stylesheet (`@media print`):** Forces light tokens, resets `.sl-h` to `position: static` and `html.dv-split .wrap` to `max-width: 780px`, hides interactive chrome (`.seg`, `.ed-sel`, `.icon-btn`, `.cp-btn`, `.sl-tog svg`, `.df-tog`, `.df-bar`, `.df-btn`, `.df-col`) while keeping section headings, `.sl-prog`, and explicitly opened diffs visible (and keeping `.df-body[hidden]` hidden), forces all collapsed section bodies (`.sl-body[hidden]`) and `<details class="skim">` open, lets `.card` sections flow naturally across pages, keeps small atomic items (`.hu-item`, `.co`, `ul.chk li`) unbroken, and avoids orphaned headings (`break-after: avoid`).
+- **Print Stylesheet (`@media print`):** Forces light tokens, resets `.sl-h` to `position: static` and `html.dv-split .wrap` to `max-width: 780px`, hides interactive chrome (`.seg`, `.ed-sel`, `.cp-btn`, `.ed-btn`, `.sl-tog svg`, `.df-bar`, `.df-btn`, `.df-col`) while keeping section headings, `.sl-prog`, and explicitly opened diffs visible (and keeping `.df-body[hidden]` hidden), forces all collapsed section bodies (`.sl-body[hidden]`) and `<details class="skim">` open, lets `.card` sections flow naturally across pages, keeps small atomic items (`.hu-item`, `.co`, `ul.chk li`) unbroken, and avoids orphaned headings (`break-after: avoid`).
 
 ---
 
 ## 9. Accessibility
 
-- Visible focus rings (`:focus-visible`), full-header `<h2 class="sl-h"><button type="button" class="sl-tog" aria-expanded="..." aria-controls="...">` toggles (using the visible title + progress text as the accessible name rather than overriding `aria-label`), `aria-pressed` on theme and diff layout buttons, `aria-expanded`/`aria-controls` on `.df-tog` and `aria-expanded` on `.df-col` (which returns focus to `.df-tog` on collapse), `disabled`/`aria-disabled` with explanation tooltip on `Split` for single-sided diffs, semantic `<header>` / `<main>` / `<section>` landmarks, `lang` and `dir` on `<html>`, and localized `aria-label`s on icon-only buttons and controls.
+- Visible focus rings (`:focus-visible`), full-header `<h2 class="sl-h"><button type="button" class="sl-tog" aria-expanded="..." aria-controls="...">` toggles (using the visible title + progress text as the accessible name rather than overriding `aria-label`), `aria-pressed` on theme and diff layout buttons, `aria-expanded`/`aria-controls` on `.rf-trig` and `aria-expanded` on `.df-col` (which returns focus to `.rf-trig` on collapse), `disabled`/`aria-disabled` with explanation tooltip on `Split` for single-sided diffs, semantic `<header>` / `<main>` / `<section>` landmarks, `lang` and `dir` on `<html>`, and localized `aria-label`s on icon-only buttons and controls.
 
 ---
 
@@ -347,4 +353,4 @@ No `position: fixed`, no sticky global `<header class="hdr">` or bottom `<footer
 
 ## 12. Other Languages
 
-The template has built-in UI strings for English (`en`) and Persian (`fa`). Direction, Persian digits (`fa`), and the Vazirmatn font follow `lang`. Other languages fall back to `en` UI labels unless extended in the template (`I` object in `walkthrough-template.html`); built-in keys are `branch`, `split`, `overview`, `affects`, `headsUp`, `check`, `filesSec`, `skim`, `test`, `crossCutting`, `theme`, `sys`, `light`, `dark`, `editor`, `browser`, `open`, `copy`, `copied`, `added`, `deleted`, `invalid`, `files`, `file`, `shaHint`, `diff`, `fullDiff`, `scopedDiff`, `showFileDiff`, `noRangeDiff`, `tooLarge`, `binDiff`, `noDiff`, `noChanges`, `renamedFrom`, `openIde`, `diffView`, `unified`, `splitView`, `collapseDiff`, and `singleSideTip`.
+The template has built-in UI strings for English (`en`) and Persian (`fa`). Direction, Persian digits (`fa`), and the Vazirmatn font follow `lang`. Other languages fall back to `en` UI labels unless extended in the template (`I` object in `walkthrough-template.html`); built-in keys are `branch`, `split`, `overview`, `affects`, `headsUp`, `check`, `filesSec`, `supTests`, `coreUnit`, `supUnit`, `huUnit`, `skim`, `skimUnit`, `rawTip`, `test`, `crossCutting`, `theme`, `sys`, `light`, `dark`, `editor`, `copy`, `copied`, `added`, `deleted`, `invalid`, `files`, `file`, `shaHint`, `diff`, `fullDiff`, `scopedDiff`, `showFileDiff`, `noRangeDiff`, `tooLarge`, `binDiff`, `noDiff`, `noChanges`, `renamedFrom`, `openIde`, `diffView`, `unified`, `splitView`, `collapseDiff`, and `singleSideTip`.

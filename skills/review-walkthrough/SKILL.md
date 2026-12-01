@@ -5,7 +5,7 @@ license: MIT
 compatibility: "git >= 2.0"
 metadata:
   author: SMhd
-  version: "4.4.0"
+  version: "4.5.0"
   tags:
     - git
     - code-review
@@ -46,6 +46,8 @@ Instead of dumping a wall of formal academic text or gating the review behind tu
 
 Large diffs are the primary driver of review fatigue and missed defects. If the diff exceeds the large-diff threshold (rule of thumb: >15 files or >800 changed lines): populate `overview.split` with a one-sentence recommendation that splitting is the superior fix plus concrete split boundaries when visible, then still generate the full walkthrough. For all other diffs, omit `overview.split` entirely — no assessment paragraph, no preamble.
 
+Note that `overview.split.boundaries` describes high-level PR split units, which are intentionally coarser than `Vertical Slices`. Never force a 1:1 mapping between coarse split boundaries and walkthrough slices; keep each `Vertical Slice` scoped to roughly ~5–6 `core` files (soft heuristic, not a rigid cap).
+
 ---
 
 ### 3. Gather Structural Intelligence (Progressive Tooling)
@@ -81,17 +83,23 @@ Write `review-walkthrough.json` into this directory. The generator script output
   - **Full Document Localization:** All section titles, roles, `Heads Up` explanations, and `QA Check` scenarios match the target language.
   - **No Bilingual Tagging:** Write pure native titles. Never append English duplicates in parentheses.
   - **RTL Layout Preservation:** In RTL languages (Persian, Arabic, Hebrew), every line, heading, list item, and metadata label must start with a native RTL word so renderers resolve block direction to RTL.
-  - **Pure Human Prose:** `files[*].summary` and `headsUp[*].body` must be 100% natural conversational prose. **Never prepend parenthesized path mentions** (e.g., do NOT start text with `(Bar.tsx:35): ...` or `([Bar.tsx:35](#)): ...`). File references belong exclusively in `files` entries and `headsUp[*].refs`.
+  - **Pure Human Prose:** `files[*].summary`, `slices[*].testSummary`, and `headsUp[*].body` must be 100% natural conversational prose. **Never prepend parenthesized path mentions** (e.g., do NOT start text with `(Bar.tsx:35): ...` or `([Bar.tsx:35](#)): ...`). File references belong exclusively in `files` entries and `headsUp[*].refs`.
   - **Technical Terms & Acronyms in Latin Script:** Code symbols, identifiers, file paths, protocols, and technical acronyms (e.g., WebRTC, REST, API) remain in Latin script verbatim (`backticks` in prose).
 - **Unified Conversational Voice:** Use the same natural, everyday spoken developer voice across JSON, Markdown, and HTML (including Persian HTML prose). Write like a sharp colleague sitting right next to the reviewer — punchy, conversational, and direct — while keeping UI chrome labels concise.
 - **Qualitative Anti-Fatigue Scaling:** Match depth to the actual diff instead of hitting arbitrary numeric quotas.
   - Omit `overview.summary` on single-slice trivial diffs so the same two sentences are not repeated back-to-back.
+  - Write **multi-paragraph, flow-oriented `slices[*].summary` explanations** for non-trivial `Vertical Slices` (covering what/why and how state or data flows across components, matching `Overview` depth). Reserve single-paragraph summaries for simple 1–2 file slices.
   - Omit `headsUp` and `qa` on clean refactors or slices that have no subtle risks or manual test steps — never invent filler warnings or redundant checks.
   - Expand `overview.summary`, `slices`, `headsUp`, and `qa` naturally when a complex change genuinely warrants them; there are no hard numeric item or title-character caps.
 
 #### 4c. Data Contract Cheat-Sheet (Schema v3)
 
-Organize the diff into **Vertical Slices** — cohesive workflow or sub-change units — rather than horizontal technical layers. Each slice pairs its own explanation, ordered reading files, optional `Heads Up` notes, and optional `QA Check` items.
+Organize the diff into **Vertical Slices** — cohesive workflow or sub-change units — rather than horizontal technical layers, decoupled from coarse `overview.split.boundaries` using a soft **~5–6 `core`-file slice heuristic** (organic judgment over rigid caps). Each slice pairs its own explanation, optional `Heads Up` notes (rendered *before* files), tiered reading files, and optional `QA Check` items.
+
+**Three-Bucket Triage:** Classify changed files dynamically based on review value (never hardcode specific ignore filenames):
+1. `overview.skim`: non-important files (docs, lockfiles, generated/scratch artifacts, trivial noise). `Walkthrough Compiler` excludes `overview.skim` from headline `meta.stats` while preserving full totals in `meta.rawStats`.
+2. `tier: "supporting" | "test"`: thin plumbing, type/prop forwarding, locales, and unit/integration test files supporting a slice. Rendered collapsed inside `Supporting & Tests` (`<details>`) alongside optional `testSummary`.
+3. `tier: "core"` (default when omitted): behavioral files the reviewer must carefully verify as top-level `[ ]` checklist items driving slice completion (`0/N core`).
 
 Write `review-walkthrough.json` following Schema v3:
 
@@ -121,8 +129,10 @@ Write `review-walkthrough.json` following Schema v3:
       "id": "job-activation-flow",
       "title": "جریان فعال‌سازی جاب و قفل همزمانی",
       "summary": [
-        "این بخش منطق فعال‌سازی جاب را از کنترلر به سرویس منتقل می‌کنه و چک همزمانی اضافه می‌کنه."
+        "این بخش منطق فعال‌سازی جاب را از کنترلر به سرویس منتقل می‌کنه تا مسیر درخواست‌ها تمیزتر بشه و برای تکرار هم‌زمان گارد داشته باشیم.",
+        "جریان کار به این صورته که مدل وضعیت جدید رو نگه می‌داره، سرویس هنگام فعال‌سازی قفل رو چک می‌کنه و در نهایت وضعیت نهایی توی دیتابیس ثبت می‌شه."
       ],
+      "testSummary": "تست‌ها سناریوی انقضای قفل، درخواست‌های هم‌زمان و برگشت وضعیت خطا رو پوشش می‌دن.",
       "files": [
         {
           "role": "مدل داده",
@@ -130,6 +140,7 @@ Write `review-walkthrough.json` following Schema v3:
           "startLine": 1,
           "endLine": 40,
           "status": "modified",
+          "tier": "supporting",
           "summary": "تعریف فیلدهای جدید وضعیت جاب و تایپ‌های ورودی."
         },
         {
@@ -138,7 +149,17 @@ Write `review-walkthrough.json` following Schema v3:
           "startLine": 35,
           "endLine": 72,
           "status": "modified",
+          "tier": "core",
           "summary": "پیاده‌سازی قفل همزمانی و ثبت وضعیت در دیتابیس."
+        },
+        {
+          "role": "تست واحد سرویس",
+          "path": "src/services/job.test.ts",
+          "startLine": 1,
+          "endLine": 65,
+          "status": "modified",
+          "tier": "test",
+          "summary": "پوشش تست‌های هم‌زمانی و خطای قفل."
         }
       ],
       "headsUp": [
@@ -173,8 +194,9 @@ Write `review-walkthrough.json` following Schema v3:
 ```
 
 Key Schema v3 rules:
+- `meta`: `stats` (`{ files, added, removed }`) is required; `rawStats` is optional and computed automatically by `build-walkthrough.py` when `overview.skim` is non-empty.
 - `overview`: requires `title` and `affects`. `summary` (`0..N` strings), `split` (`{ recommendation, boundaries? }`), and `skim` (bare repo-relative paths) are optional.
-- `slices` (`1..N`): each slice requires a unique kebab-case `id`, `title`, `summary` (`1..N` paragraphs), and `files` (`1..N` reading items). The same file may appear in multiple slices with distinct `startLine`–`endLine` ranges when it serves distinct workflows.
+- `slices` (`1..N`): each slice requires a unique kebab-case `id`, `title`, `summary` (`1..N` paragraphs; multi-paragraph for non-trivial slices), and `files` (`1..N` reading items with optional `tier`: `"core"` [default] | `"supporting"` | `"test"`), plus optional `testSummary` (pure prose). The same file may appear in multiple slices with distinct `startLine`–`endLine` ranges when it serves distinct workflows.
 - `slices[*].headsUp` (`0..N`): each item requires `title`, pure prose `body`, and `refs` (`1..N` verifiable `file:line` refs); `extra` and `lookFor` are optional. No `category` field exists.
 - `slices[*].qa` (`0..N`): practical manual `QA Check` scenarios for that slice.
 - `crossCutting` (`0..1`): optional closing section for multi-slice `headsUp` (where `refs` may be empty) and end-to-end `qa`. When present, it must contain at least one `headsUp` or `qa` item.
@@ -190,9 +212,9 @@ python3 scripts/build-walkthrough.py <path/to/review-walkthrough.json>
 
 The script:
 1. Validates the JSON against Schema v3 (`walkthrough_schema.py`).
-2. Enriches git metadata and resolves bare basenames against changed files in `git diff --name-only` across `overview.skim`, `slices[*].files`, `slices[*].headsUp[*].refs`, and `crossCutting.headsUp[*].refs`.
-3. Deterministically renders `review-walkthrough.md` with localized headings, anchors, and collapsed `<details>` for `Skim List`.
-4. Deterministically renders `review-walkthrough.html` (< 46 KB, single-column scrollable layout with a non-sticky global header, sticky collapsible section headers, default-collapsed `Vertical Slices`, collapsed-by-default `Inline Diff` previews toggled via icon-only `.ref-pill` buttons on `Files` and `Heads Up` refs with sticky collapsible diff headers, modified-line pairing, lightweight syntax highlighting, synced `Unified` / `Split` layout with auto-Unified for `added`/`deleted` files, multi-IDE selector for VS Code, Cursor, Windsurf, Zed, Android Studio, GoLand, JetBrains, 1-click Copy Path, pure prose, and local Vazirmatn font support).
+2. Enriches git metadata, resolves bare basenames against changed files in `git diff --name-only` across `overview.skim`, `slices[*].files`, `slices[*].headsUp[*].refs`, and `crossCutting.headsUp[*].refs`, and computes code-only headline `meta.stats` via `git diff --numstat` excluding `overview.skim` (setting `meta.rawStats` when totals differ, or preserving caller stats if no Git repo is available).
+3. Deterministically renders `review-walkthrough.md` with localized headings, anchors, `Heads Up` before `Core Files`, collapsed `<details>` `Supporting & Tests` drawers (with `testSummary`), and collapsed `<details>` for `Skim List`.
+4. Deterministically renders `review-walkthrough.html` (< 48 KB template, single-column scrollable layout with a non-sticky global header, sticky collapsible section headers, default-collapsed `Vertical Slices` showing `core`/`supporting`/`headsUp` counts, `Heads Up` before `Files`, collapsed-by-default `Supporting & Tests` drawer, collapsed-by-default `Inline Diff` previews toggled by clicking the `.ref-pill` itself with secondary `Open in IDE` and `Copy Path` icon buttons, `Open in IDE` and `Copy Path` buttons on `Skim List` rows, sticky collapsible diff headers, modified-line pairing, lightweight syntax highlighting, synced `Unified` / `Split` layout with auto-Unified for `added`/`deleted` files, multi-IDE selector, pure prose, and local Vazirmatn font support).
 5. Exits 0 and reports both file paths.
 
 ---

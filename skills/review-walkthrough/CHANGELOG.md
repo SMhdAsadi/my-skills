@@ -7,6 +7,20 @@ Each release is tagged `review-walkthrough-v<version>` and published on the [Rel
 
 ---
 
+## [4.5.0] - 2026-12-01
+
+### Added
+- **Tiered Slice Files (`tier` & `testSummary`) and `Heads Up`-First Order (`walkthrough_schema.py`, `walkthrough_generator.py`, `walkthrough-template.html`):** Added optional `tier` (`"core"` default | `"supporting"` | `"test"`) on `slices[*].files[*]` and optional `testSummary` on `slices[*]`. Both Markdown and HTML now render `summary` → `Heads Up` → `Core Files` (`[ ]` checkboxes driving `0/N core`) → collapsed `<details>` `Supporting & Tests` drawer (with `testSummary` first, followed by non-checkbox `supporting`/`test` entries) → `What to Test`. Collapsed slice headers in HTML display `done/coreCount core` alongside `supportingCount supporting` and `headsUpCount heads up` counts when non-zero.
+- **Code-Only Headline Stats (`meta.rawStats`) Excluding `Skim List`:** `compile_walkthrough()` now runs `git diff --numstat -M -z` (when a Git repo is available) to subtract `overview.skim` files from headline `meta.stats` and record full totals in optional `meta.rawStats`, rendering `· N skim` and a localized `Total incl. skim` hover tooltip in the HTML header (falling back gracefully to caller stats without Git).
+- **`Skim List` `Open in IDE` & `Copy Path` Actions:** Added `.ed-btn` (`Open in IDE`, hidden in `Copy Only` mode) and `.cp-btn` (`Copy Path`) icon buttons to every `overview.skim` row in HTML, updated live by `updLinks()` with zero `Inline Diff` payload.
+
+### Changed
+- **Inline-First `.ref-pill` Control Flip (`walkthrough-template.html`):** Flipped `.ref-pill` so clicking the primary pill (`<button type="button" class="rf-trig">`) toggles `Inline Diff` ON/OFF directly, demoting `Open in IDE` (`.ed-btn`, hidden in `Copy Only` mode or for `deleted` files) and `Copy Path` (`.cp-btn`) to trailing secondary icon buttons.
+- **Authoring Guidance, Rubric & Docs (`SKILL.md`, `references/review-rubric.md`, `references/html-walkthrough.md`, `README.md`, `AGENTS.md`):** Documented dynamic three-bucket triage (`overview.skim` vs `supporting`/`test` vs `core`), the soft ~5–6 `core`-file slice heuristic decoupled from `overview.split.boundaries`, multi-paragraph flow-oriented `slices[*].summary` requirements for non-trivial slices, optional `testSummary` authoring, and the `< 48 KB` HTML template guard.
+
+### Removed
+- **Broken Header Open-in-Browser Button:** Removed `browserCtl()`, `browserUrl()`, the header `.icon-btn`, and unused `browser`/`open` localization strings from `walkthrough-template.html`.
+
 ## [4.4.0] - 2026-11-29
 
 ### Added

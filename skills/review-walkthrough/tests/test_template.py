@@ -268,7 +268,11 @@ class TestWalkthroughTemplate(unittest.TestCase):
         self.assertNotRegex(css, r"\.hdr\{[^}]*position\s*:\s*sticky")
         self.assertRegex(
             css,
-            r"\.sl-h\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*0[^}]*background\s*:\s*var\(--surface\)",
+            r"\.gl-strip\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*0[^}]*background\s*:\s*var\(--bg\)",
+        )
+        self.assertRegex(
+            css,
+            r"\.sl-h\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*var\(--gl-h,\s*0px\)[^}]*background\s*:\s*var\(--surface\)",
         )
         self.assertNotRegex(css, r"\.card\{[^}]*overflow\s*:\s*hidden")
         self.assertRegex(css, r"\.sl-prog\{[^}]*var\(--font\)")
@@ -291,6 +295,7 @@ class TestWalkthroughTemplate(unittest.TestCase):
         self.assertTrue(print_blocks, "Expected @media print blocks")
         pb = "\n".join(print_blocks)
         self.assertRegex(pb, r"\.sl-h\{[^}]*position\s*:\s*static")
+        self.assertRegex(pb, r"\.gl-strip\{[^}]*position\s*:\s*static")
         self.assertNotIn(".icon-btn", pb)
 
     def test_print_rules_allow_card_flow_and_keep_atomic_items(self):
@@ -1807,7 +1812,10 @@ console.log('SPLIT_VIEW_OK');
         css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
         self.assertNotRegex(css, r"\.df-body\{[^}]*overflow\s*:\s*hidden")
         self.assertRegex(css, r"\.df-body\{[^}]*overflow-x\s*:\s*clip")
-        self.assertRegex(css, r"\.df-bar\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*var\(--sl-h")
+        self.assertRegex(
+            css,
+            r"\.df-bar\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*calc\(var\(--gl-h,\s*0px\)\s*\+\s*var\(--sl-h,\s*66px\)\)",
+        )
         self.assertRegex(css, r"\.df-col\{")
         pb = "\n".join(re.findall(r"@media print\{(.*)\}", css))
         self.assertIn(".df-col", pb)
@@ -1864,15 +1872,25 @@ vm.runInNewContext({json.dumps(script)}, sandbox);
 const slCard = appEl.querySelectorAll('.slice')[0];
 const slHdr = slCard.querySelector('.sl-h');
 const slTog = slCard.querySelector('.sl-tog');
+const glStrip = appEl.querySelector('.gl-strip');
+if (!glStrip) throw new Error('Expected .gl-strip');
 
-// 1. Expanding slice syncs --sl-h and resize updates it
+// 1. Expanding slice syncs --sl-h and --gl-h, and resize updates them
+glStrip.offsetHeight = 32;
 slHdr.offsetHeight = 72;
 slTog.onclick();
+if (appEl.style['--gl-h'] !== '32px') {{
+  throw new Error('Expected --gl-h=32px on slice open, got ' + appEl.style['--gl-h']);
+}}
 if (slCard.style['--sl-h'] !== '72px') {{
   throw new Error('Expected --sl-h=72px on slice open, got ' + slCard.style['--sl-h']);
 }}
+glStrip.offsetHeight = 36;
 slHdr.offsetHeight = 84;
 sandbox._emit('resize');
+if (appEl.style['--gl-h'] !== '36px') {{
+  throw new Error('Expected --gl-h=36px on resize, got ' + appEl.style['--gl-h']);
+}}
 if (slCard.style['--sl-h'] !== '84px') {{
   throw new Error('Expected --sl-h=84px on resize, got ' + slCard.style['--sl-h']);
 }}
@@ -3029,14 +3047,19 @@ console.log('PILL_FILL_OK');
 
     def test_global_header_progress_in_node(self):
         css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
-        self.assertRegex(css, r"\.hdr\{[^}]*position\s*:\s*relative")
+        self.assertNotRegex(css, r"\.hdr::after")
+        self.assertNotRegex(css, r"\.hdr\.done")
         self.assertRegex(
             css,
-            r"\.hdr::after\{[^}]*inset-block-end\s*:\s*-1px[^}]*inset-inline-start\s*:\s*0[^}]*height\s*:\s*2px[^}]*width\s*:\s*var\(--p,\s*0%\)",
+            r"\.gl-strip\{[^}]*position\s*:\s*sticky[^}]*top\s*:\s*0[^}]*z-index\s*:\s*3[^}]*background\s*:\s*var\(--bg\)",
         )
-        self.assertRegex(css, r"\.hdr\.done::after\{[^}]*background\s*:\s*var\(--add\)")
+        self.assertRegex(
+            css,
+            r"\.gl-strip::after\{[^}]*inset-block-end\s*:\s*-1px[^}]*inset-inline-start\s*:\s*0[^}]*height\s*:\s*2px[^}]*width\s*:\s*var\(--p,\s*0%\)",
+        )
+        self.assertRegex(css, r"\.gl-strip\.done::after\{[^}]*background\s*:\s*var\(--add\)")
         self.assertRegex(css, r"\.gl-prog\{[^}]*font-variant-numeric\s*:\s*tabular-nums")
-        self.assertRegex(css, r"\.hdr\.done \.gl-prog\{[^}]*color\s*:\s*var\(--add\)")
+        self.assertRegex(css, r"\.gl-strip\.done \.gl-prog\{[^}]*color\s*:\s*var\(--add\)")
 
         script = extract_main_script(self.content)
         payload = valid_v3_payload()
@@ -3095,15 +3118,24 @@ dataEl.textContent = JSON.stringify(payload);
 vm.runInNewContext({json.dumps(script)}, sandbox);
 
 const hdr = appEl.querySelector('.hdr');
-const glProg = appEl.querySelector('.gl-prog');
-if (!hdr || !glProg) throw new Error('Expected .hdr and .gl-prog');
+const glStrip = appEl.querySelector('.gl-strip');
+const glProg = glStrip && glStrip.querySelector('.gl-prog');
+const mainEl = appEl.querySelector('main');
+if (!hdr || !glStrip || !glProg || !mainEl) throw new Error('Expected .hdr, .gl-strip, .gl-prog, and main');
+if (hdr.querySelector('.gl-prog')) throw new Error('Did not expect duplicate .gl-prog inside .hdr');
+const hdrIdx = appEl.children.indexOf(hdr);
+const stripIdx = appEl.children.indexOf(glStrip);
+const mainIdx = appEl.children.indexOf(mainEl);
+if (hdrIdx < 0 || stripIdx !== hdrIdx + 1 || mainIdx !== stripIdx + 1) {{
+  throw new Error('Expected .gl-strip directly between .hdr and main, got indices ' + [hdrIdx, stripIdx, mainIdx]);
+}}
 
 // 1. Initial 0/3 state (excludes tier=test)
 if (glProg.textContent !== 'Reviewed: 0/3') {{
   throw new Error('Expected initial "Reviewed: 0/3", got ' + glProg.textContent);
 }}
-if (hdr.style['--p'] !== '0%' || hdr.classList.contains('done')) {{
-  throw new Error('Expected initial .hdr --p=0% without .done, got ' + hdr.style['--p'] + ' / ' + hdr.className);
+if (glStrip.style['--p'] !== '0%' || glStrip.classList.contains('done')) {{
+  throw new Error('Expected initial .gl-strip --p=0% without .done, got ' + glStrip.style['--p'] + ' / ' + glStrip.className);
 }}
 
 // 2. Individual Core Files toggles across slices
@@ -3112,44 +3144,44 @@ const s1Boxes = slices[0].querySelector('.sl-body').querySelectorAll('ul.chk')[0
 const s2Boxes = slices[1].querySelector('.sl-body').querySelectorAll('ul.chk')[0].querySelectorAll('input');
 
 s1Boxes[0].checked = true; s1Boxes[0].onchange();
-if (glProg.textContent !== 'Reviewed: 1/3' || hdr.style['--p'] !== '33%' || hdr.classList.contains('done')) {{
-  throw new Error('Expected 1/3 and 33% without .done, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+if (glProg.textContent !== 'Reviewed: 1/3' || glStrip.style['--p'] !== '33%' || glStrip.classList.contains('done')) {{
+  throw new Error('Expected 1/3 and 33% without .done, got ' + glProg.textContent + ' / ' + glStrip.style['--p']);
 }}
 
 s2Boxes[0].checked = true; s2Boxes[0].onchange();
-if (glProg.textContent !== 'Reviewed: 2/3' || hdr.style['--p'] !== '67%' || hdr.classList.contains('done')) {{
-  throw new Error('Expected 2/3 and 67% without .done, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+if (glProg.textContent !== 'Reviewed: 2/3' || glStrip.style['--p'] !== '67%' || glStrip.classList.contains('done')) {{
+  throw new Error('Expected 2/3 and 67% without .done, got ' + glProg.textContent + ' / ' + glStrip.style['--p']);
 }}
 
 s1Boxes[1].checked = true; s1Boxes[1].onchange();
-if (glProg.textContent !== 'Reviewed: 3/3' || hdr.style['--p'] !== '100%' || !hdr.classList.contains('done')) {{
-  throw new Error('Expected 3/3 and 100% with .done, got ' + glProg.textContent + ' / ' + hdr.style['--p'] + ' / ' + hdr.className);
+if (glProg.textContent !== 'Reviewed: 3/3' || glStrip.style['--p'] !== '100%' || !glStrip.classList.contains('done')) {{
+  throw new Error('Expected 3/3 and 100% with .done, got ' + glProg.textContent + ' / ' + glStrip.style['--p'] + ' / ' + glStrip.className);
 }}
 
 s1Boxes[1].checked = false; s1Boxes[1].onchange();
-if (glProg.textContent !== 'Reviewed: 2/3' || hdr.style['--p'] !== '67%' || hdr.classList.contains('done')) {{
-  throw new Error('Expected revert to 2/3 and 67% without .done, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+if (glProg.textContent !== 'Reviewed: 2/3' || glStrip.style['--p'] !== '67%' || glStrip.classList.contains('done')) {{
+  throw new Error('Expected revert to 2/3 and 67% without .done, got ' + glProg.textContent + ' / ' + glStrip.style['--p']);
 }}
 
 // 3. Slice header .sl-chk bulk toggles update global progress
 const s1Chk = slices[0].querySelector('.sl-chk');
 s1Chk.onchange(); // partial -> full (3/3)
-if (glProg.textContent !== 'Reviewed: 3/3' || hdr.style['--p'] !== '100%' || !hdr.classList.contains('done')) {{
-  throw new Error('Expected 3/3 and .done after bulk check, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+if (glProg.textContent !== 'Reviewed: 3/3' || glStrip.style['--p'] !== '100%' || !glStrip.classList.contains('done')) {{
+  throw new Error('Expected 3/3 and .done after bulk check, got ' + glProg.textContent + ' / ' + glStrip.style['--p']);
 }}
 s1Chk.onchange(); // full -> 0 in slice 1 (1/3 total)
-if (glProg.textContent !== 'Reviewed: 1/3' || hdr.style['--p'] !== '33%' || hdr.classList.contains('done')) {{
-  throw new Error('Expected 1/3 and 33% without .done after bulk uncheck, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+if (glProg.textContent !== 'Reviewed: 1/3' || glStrip.style['--p'] !== '33%' || glStrip.classList.contains('done')) {{
+  throw new Error('Expected 1/3 and 33% without .done after bulk uncheck, got ' + glProg.textContent + ' / ' + glStrip.style['--p']);
 }}
 
 // 4. Reload persistence restores global progress & .done
 storage.set('rw-files:a1b2c3d', JSON.stringify(['token-refresh:0', 'token-refresh:1', 'session-eviction:0']));
 appEl.children = [];
 vm.runInNewContext({json.dumps(script)}, sandbox);
-const relHdr = appEl.querySelector('.hdr');
-const relGl = appEl.querySelector('.gl-prog');
-if (relGl.textContent !== 'Reviewed: 3/3' || relHdr.style['--p'] !== '100%' || !relHdr.classList.contains('done')) {{
-  throw new Error('Reload did not restore 3/3 .done state: ' + relGl.textContent + ' / ' + relHdr.style['--p']);
+const relStrip = appEl.querySelector('.gl-strip');
+const relGl = relStrip.querySelector('.gl-prog');
+if (relGl.textContent !== 'Reviewed: 3/3' || relStrip.style['--p'] !== '100%' || !relStrip.classList.contains('done')) {{
+  throw new Error('Reload did not restore 3/3 .done state: ' + relGl.textContent + ' / ' + relStrip.style['--p']);
 }}
 
 // 5. totalCore === 0 never divides by zero and never sets .done
@@ -3157,10 +3189,10 @@ storage.clear();
 dataEl.textContent = JSON.stringify(zeroPayload);
 appEl.children = [];
 vm.runInNewContext({json.dumps(script)}, sandbox);
-const zHdr = appEl.querySelector('.hdr');
-const zGl = appEl.querySelector('.gl-prog');
-if (zGl.textContent !== 'Reviewed: 0/0' || zHdr.style['--p'] !== '0%' || zHdr.classList.contains('done')) {{
-  throw new Error('Zero core edge case failed: ' + zGl.textContent + ' / ' + zHdr.style['--p'] + ' / ' + zHdr.className);
+const zStrip = appEl.querySelector('.gl-strip');
+const zGl = zStrip.querySelector('.gl-prog');
+if (zGl.textContent !== 'Reviewed: 0/0' || zStrip.style['--p'] !== '0%' || zStrip.classList.contains('done')) {{
+  throw new Error('Zero core edge case failed: ' + zGl.textContent + ' / ' + zStrip.style['--p'] + ' / ' + zStrip.className);
 }}
 
 // 6. Persian (fa / rtl) rendering with Persian digits and live update
@@ -3171,14 +3203,14 @@ dataEl.textContent = JSON.stringify(faPayload);
 appEl.children = [];
 vm.runInNewContext({json.dumps(script)}, sandbox);
 if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected RTL dir for fa');
-const faHdr = appEl.querySelector('.hdr');
-const faGl = appEl.querySelector('.gl-prog');
+const faStrip = appEl.querySelector('.gl-strip');
+const faGl = faStrip.querySelector('.gl-prog');
 if (faGl.textContent !== 'بررسی‌شده: ۰/۳') {{
   throw new Error('Expected Persian "بررسی‌شده: ۰/۳", got ' + faGl.textContent);
 }}
 appEl.querySelectorAll('.slice').forEach(sl => sl.querySelector('.sl-chk').onchange());
-if (faGl.textContent !== 'بررسی‌شده: ۳/۳' || faHdr.style['--p'] !== '100%' || !faHdr.classList.contains('done')) {{
-  throw new Error('Expected Persian "بررسی‌شده: ۳/۳" and .done, got ' + faGl.textContent + ' / ' + faHdr.style['--p']);
+if (faGl.textContent !== 'بررسی‌شده: ۳/۳' || faStrip.style['--p'] !== '100%' || !faStrip.classList.contains('done')) {{
+  throw new Error('Expected Persian "بررسی‌شده: ۳/۳" and .done, got ' + faGl.textContent + ' / ' + faStrip.style['--p']);
 }}
 
 console.log('GLOBAL_HDR_PROG_OK');

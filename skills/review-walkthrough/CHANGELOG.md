@@ -7,6 +7,13 @@ Each release is tagged `review-walkthrough-v<version>` and published on the [Rel
 
 ---
 
+## [4.6.1] - 2026-12-01
+
+### Changed
+
+- **Sticky Global Progress Strip (`.gl-strip`)**: Moved the global `Core Files` review counter (`.gl-prog`, styled as a compact `inline-end` badge) and `2px` progress track out of `.hdr` onto a dedicated `.wrap`-width sticky strip (`.gl-strip`, `position: sticky; top: 0; z-index: 3; background: var(--bg)`) placed between `<header class="hdr">` and `<main>`, keeping `.hdr` non-sticky without duplicating `.gl-prog`.
+- **Stacked Sticky Offsets & Print Cleanup**: Synced `--gl-h` from `.gl-strip.offsetHeight` onto `#app`, stacked `.sl-h` at `top: var(--gl-h, 0px)` and `.df-bar` at `top: calc(var(--gl-h, 0px) + var(--sl-h, 66px))`, and reset `.gl-strip` to `position: static` in `@media print`.
+
 ## [4.6.0] - 2026-12-01
 
 ### Added

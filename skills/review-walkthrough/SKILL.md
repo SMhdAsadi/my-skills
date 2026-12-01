@@ -5,7 +5,7 @@ license: MIT
 compatibility: "git >= 2.0"
 metadata:
   author: SMhd
-  version: "4.6.0"
+  version: "4.6.1"
   tags:
     - git
     - code-review

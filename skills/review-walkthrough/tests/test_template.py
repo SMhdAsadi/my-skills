@@ -3027,6 +3027,170 @@ console.log('PILL_FILL_OK');
         )
         self.assertIn("PILL_FILL_OK", res.stdout)
 
+    def test_global_header_progress_in_node(self):
+        css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
+        self.assertRegex(css, r"\.hdr\{[^}]*position\s*:\s*relative")
+        self.assertRegex(
+            css,
+            r"\.hdr::after\{[^}]*inset-block-end\s*:\s*-1px[^}]*inset-inline-start\s*:\s*0[^}]*height\s*:\s*2px[^}]*width\s*:\s*var\(--p,\s*0%\)",
+        )
+        self.assertRegex(css, r"\.hdr\.done::after\{[^}]*background\s*:\s*var\(--add\)")
+        self.assertRegex(css, r"\.gl-prog\{[^}]*font-variant-numeric\s*:\s*tabular-nums")
+        self.assertRegex(css, r"\.hdr\.done \.gl-prog\{[^}]*color\s*:\s*var\(--add\)")
+
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["files"] = [
+            {
+                "role": "Core A",
+                "path": "src/auth/a.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core A.",
+            },
+            {
+                "role": "Core B",
+                "path": "src/auth/b.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "core",
+                "summary": "Core B.",
+            },
+            {
+                "role": "Supporting Test",
+                "path": "src/auth/a.test.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "tier": "test",
+                "summary": "Test A.",
+            },
+        ]
+        # Slice 2 has 1 core file (tier omitted -> core), so totalCore = 3
+
+        zero_core_payload = valid_v3_payload()
+        zero_core_payload["slices"] = [
+            {
+                "id": "only-sup",
+                "title": "Only supporting",
+                "summary": ["Only supporting files."],
+                "files": [
+                    {
+                        "role": "Test",
+                        "path": "src/auth/test.ts",
+                        "startLine": 1,
+                        "tier": "test",
+                        "summary": "Test file.",
+                    }
+                ],
+            }
+        ]
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+const zeroPayload = {json.dumps(zero_core_payload)};
+{NODE_DOM_PREAMBLE}
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+const hdr = appEl.querySelector('.hdr');
+const glProg = appEl.querySelector('.gl-prog');
+if (!hdr || !glProg) throw new Error('Expected .hdr and .gl-prog');
+
+// 1. Initial 0/3 state (excludes tier=test)
+if (glProg.textContent !== 'Reviewed: 0/3') {{
+  throw new Error('Expected initial "Reviewed: 0/3", got ' + glProg.textContent);
+}}
+if (hdr.style['--p'] !== '0%' || hdr.classList.contains('done')) {{
+  throw new Error('Expected initial .hdr --p=0% without .done, got ' + hdr.style['--p'] + ' / ' + hdr.className);
+}}
+
+// 2. Individual Core Files toggles across slices
+const slices = appEl.querySelectorAll('.slice');
+const s1Boxes = slices[0].querySelector('.sl-body').querySelectorAll('ul.chk')[0].querySelectorAll('input');
+const s2Boxes = slices[1].querySelector('.sl-body').querySelectorAll('ul.chk')[0].querySelectorAll('input');
+
+s1Boxes[0].checked = true; s1Boxes[0].onchange();
+if (glProg.textContent !== 'Reviewed: 1/3' || hdr.style['--p'] !== '33%' || hdr.classList.contains('done')) {{
+  throw new Error('Expected 1/3 and 33% without .done, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+}}
+
+s2Boxes[0].checked = true; s2Boxes[0].onchange();
+if (glProg.textContent !== 'Reviewed: 2/3' || hdr.style['--p'] !== '67%' || hdr.classList.contains('done')) {{
+  throw new Error('Expected 2/3 and 67% without .done, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+}}
+
+s1Boxes[1].checked = true; s1Boxes[1].onchange();
+if (glProg.textContent !== 'Reviewed: 3/3' || hdr.style['--p'] !== '100%' || !hdr.classList.contains('done')) {{
+  throw new Error('Expected 3/3 and 100% with .done, got ' + glProg.textContent + ' / ' + hdr.style['--p'] + ' / ' + hdr.className);
+}}
+
+s1Boxes[1].checked = false; s1Boxes[1].onchange();
+if (glProg.textContent !== 'Reviewed: 2/3' || hdr.style['--p'] !== '67%' || hdr.classList.contains('done')) {{
+  throw new Error('Expected revert to 2/3 and 67% without .done, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+}}
+
+// 3. Slice header .sl-chk bulk toggles update global progress
+const s1Chk = slices[0].querySelector('.sl-chk');
+s1Chk.onchange(); // partial -> full (3/3)
+if (glProg.textContent !== 'Reviewed: 3/3' || hdr.style['--p'] !== '100%' || !hdr.classList.contains('done')) {{
+  throw new Error('Expected 3/3 and .done after bulk check, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+}}
+s1Chk.onchange(); // full -> 0 in slice 1 (1/3 total)
+if (glProg.textContent !== 'Reviewed: 1/3' || hdr.style['--p'] !== '33%' || hdr.classList.contains('done')) {{
+  throw new Error('Expected 1/3 and 33% without .done after bulk uncheck, got ' + glProg.textContent + ' / ' + hdr.style['--p']);
+}}
+
+// 4. Reload persistence restores global progress & .done
+storage.set('rw-files:a1b2c3d', JSON.stringify(['token-refresh:0', 'token-refresh:1', 'session-eviction:0']));
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+const relHdr = appEl.querySelector('.hdr');
+const relGl = appEl.querySelector('.gl-prog');
+if (relGl.textContent !== 'Reviewed: 3/3' || relHdr.style['--p'] !== '100%' || !relHdr.classList.contains('done')) {{
+  throw new Error('Reload did not restore 3/3 .done state: ' + relGl.textContent + ' / ' + relHdr.style['--p']);
+}}
+
+// 5. totalCore === 0 never divides by zero and never sets .done
+storage.clear();
+dataEl.textContent = JSON.stringify(zeroPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+const zHdr = appEl.querySelector('.hdr');
+const zGl = appEl.querySelector('.gl-prog');
+if (zGl.textContent !== 'Reviewed: 0/0' || zHdr.style['--p'] !== '0%' || zHdr.classList.contains('done')) {{
+  throw new Error('Zero core edge case failed: ' + zGl.textContent + ' / ' + zHdr.style['--p'] + ' / ' + zHdr.className);
+}}
+
+// 6. Persian (fa / rtl) rendering with Persian digits and live update
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+storage.clear();
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected RTL dir for fa');
+const faHdr = appEl.querySelector('.hdr');
+const faGl = appEl.querySelector('.gl-prog');
+if (faGl.textContent !== 'بررسی‌شده: ۰/۳') {{
+  throw new Error('Expected Persian "بررسی‌شده: ۰/۳", got ' + faGl.textContent);
+}}
+appEl.querySelectorAll('.slice').forEach(sl => sl.querySelector('.sl-chk').onchange());
+if (faGl.textContent !== 'بررسی‌شده: ۳/۳' || faHdr.style['--p'] !== '100%' || !faHdr.classList.contains('done')) {{
+  throw new Error('Expected Persian "بررسی‌شده: ۳/۳" and .done, got ' + faGl.textContent + ' / ' + faHdr.style['--p']);
+}}
+
+console.log('GLOBAL_HDR_PROG_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node global header progress check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("GLOBAL_HDR_PROG_OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -378,7 +378,7 @@ return[row,panel];
 const P1=(t,c)=>h('p',{class:c},rich(t)),co=(l,t,c)=>h('div',{class:'co '+(c||'')},h('strong',{text:l}),P1(t));
 const huBlk=(list,sk)=>!list||!list.length?null:h('div',{class:'sec-blk'},h('h3',{text:S.headsUp}),h('div',{class:'hu-list'},list.map((hu,j)=>h('div',{class:'hu-item'},h('div',{class:'hu-head'},h('span',{class:'dot'}),h('h4',null,rich(hu.title))),huRefs(hu.refs,'df-hu-'+sk+'-'+j),P1(hu.body),hu.extra&&hu.extra.map(p=>P1(p,'mut')),hu.lookFor&&co(S.check,hu.lookFor)))));
 const loadSet=k=>{try{const v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)?v:[]}catch(e){return[]}};
-const saveSet=(k,id,add)=>{const s=new Set(loadSet(k));add?s.add(id):s.delete(id);try{localStorage.setItem(k,JSON.stringify([...s]))}catch(e){}};
+const saveSet=(k,ids,add)=>{const s=new Set(loadSet(k));(Array.isArray(ids)?ids:[ids]).forEach(id=>add?s.add(id):s.delete(id));try{localStorage.setItem(k,JSON.stringify([...s]))}catch(e){}};
 const chkBox=(k,ik,cid,sv,onU)=>{const cb=h('input',{type:'checkbox',id:cid});cb.checked=sv.includes(ik);cb.onchange=()=>{saveSet(k,ik,cb.checked);if(onU)onU()};return cb};
 function qaBlk(list,sk,onU){
 if(!list||!list.length)return null;
@@ -407,7 +407,7 @@ const fmtProg=d=>[f(d)+'/'+f(core.length)+' '+S.coreUnit,sup.length?f(sup.length
 const pgEl=h('span',{class:'sl-prog'}),slChk=h('input',{class:'sl-chk',type:'checkbox',title:S.sliceChk,'aria-label':S.sliceChk,disabled:!core.length});
 const sync=()=>{const d=cnt();pgEl.textContent=fmtProg(d);slChk.checked=core.length>0&&d===core.length;slChk.indeterminate=d>0&&d<core.length};
 slChk.onclick=e=>e.stopPropagation();
-slChk.onchange=()=>{if(!core.length)return;const want=cnt()<core.length,s=new Set(loadSet(fK));core.forEach(([,i])=>{const k=sl.id+':'+i;want?s.add(k):s.delete(k)});try{localStorage.setItem(fK,JSON.stringify([...s]))}catch(e){}coreBoxes.forEach(cb=>cb.checked=want);sync()};
+slChk.onchange=()=>{if(!core.length)return;const want=cnt()<core.length;saveSet(fK,core.map(([,i])=>sl.id+':'+i),want);coreBoxes.forEach(cb=>cb.checked=want);sync()};
 const fS=loadSet(fK);
 const mkLi=([it,i],chk)=>{const c='f-'+sl.id+'-'+i,df=diffCtl(it,'df-'+sl.id+'-'+i),ttl=h('strong',null,rich(it.role)),cb=chk?chkBox(fK,sl.id+':'+i,c,fS,sync):null;if(cb)coreBoxes.push(cb);return h('li',null,cb,h('div',null,h('div',{class:'role-row'},chk?h('label',{for:c},ttl):ttl,df.pill),P1(it.summary),df.body))};
 const fileUl=core.length?h('ul',{class:'chk'},core.map(x=>mkLi(x,1))):null;

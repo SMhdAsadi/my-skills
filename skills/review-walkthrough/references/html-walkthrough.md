@@ -254,6 +254,7 @@ The selected editor is saved across sessions in `localStorage["rw-editor"]`. Ini
 | Diff layout: Unified / Split | حالت نمایش: یکپارچه / کنار هم |
 | Collapse diff | بستن تغییرات |
 | Single-sided diff — added or deleted files always use Unified | تغییرات یک‌طرفه — فایل‌های اضافه‌شده یا حذف‌شده همیشه یکپارچه نمایش داده می‌شوند |
+| Mark slice files reviewed | علامت‌گذاری فایل‌های این بخش |
 
 ---
 
@@ -353,4 +354,4 @@ No `position: fixed`, no sticky global `<header class="hdr">` or bottom `<footer
 
 ## 12. Other Languages
 
-The template has built-in UI strings for English (`en`) and Persian (`fa`). Direction, Persian digits (`fa`), and the Vazirmatn font follow `lang`. Other languages fall back to `en` UI labels unless extended in the template (`I` object in `walkthrough-template.html`); built-in keys are `branch`, `split`, `overview`, `affects`, `headsUp`, `check`, `filesSec`, `supTests`, `coreUnit`, `supUnit`, `huUnit`, `skim`, `skimUnit`, `rawTip`, `test`, `crossCutting`, `theme`, `sys`, `light`, `dark`, `editor`, `copy`, `copied`, `added`, `deleted`, `invalid`, `files`, `file`, `shaHint`, `diff`, `fullDiff`, `scopedDiff`, `showFileDiff`, `noRangeDiff`, `tooLarge`, `binDiff`, `noDiff`, `noChanges`, `renamedFrom`, `openIde`, `diffView`, `unified`, `splitView`, `collapseDiff`, and `singleSideTip`.
+The template has built-in UI strings for English (`en`) and Persian (`fa`). Direction, Persian digits (`fa`), and the Vazirmatn font follow `lang`. Other languages fall back to `en` UI labels unless extended in the template (`I` object in `walkthrough-template.html`); built-in keys are `branch`, `split`, `overview`, `affects`, `headsUp`, `check`, `filesSec`, `supTests`, `coreUnit`, `supUnit`, `huUnit`, `skim`, `skimUnit`, `rawTip`, `test`, `crossCutting`, `theme`, `sys`, `light`, `dark`, `editor`, `copy`, `copied`, `added`, `deleted`, `invalid`, `files`, `file`, `shaHint`, `diff`, `fullDiff`, `scopedDiff`, `showFileDiff`, `noRangeDiff`, `tooLarge`, `binDiff`, `noDiff`, `noChanges`, `renamedFrom`, `openIde`, `diffView`, `unified`, `splitView`, `collapseDiff`, `singleSideTip`, and `sliceChk`.

@@ -192,12 +192,19 @@ class TestWalkthroughGenerator(unittest.TestCase):
         self.assertIn("<details>", md)
         self.assertIn("Skim (2 files)", md)
         self.assertIn("## 1. Deduplicate concurrent token refresh", md)
-        self.assertIn("### Files", md)
+        self.assertIn("### Heads Up", md)
+        self.assertIn("### Core Files", md)
         self.assertIn(
             "- [ ] **Token Service** ([src/auth/token.ts:1-80](#)): Core token parsing and validation routines.",
             md,
         )
-        self.assertIn("### Heads Up", md)
+        # Verify Heads Up renders before Core Files and Core Files before What to Test
+        s1_pos = md.index("## 1. Deduplicate concurrent token refresh")
+        s1_hu = md.index("### Heads Up", s1_pos)
+        s1_cf = md.index("### Core Files", s1_pos)
+        s1_qa = md.index("### What to Test", s1_pos)
+        self.assertLess(s1_hu, s1_cf)
+        self.assertLess(s1_cf, s1_qa)
         self.assertIn(
             "- **Parallel refresh race window** ([src/auth/token.ts:42-50](#)): Multiple concurrent API calls can trigger parallel refresh requests before lock is acquired.",
             md,
@@ -210,7 +217,7 @@ class TestWalkthroughGenerator(unittest.TestCase):
         slice2_pos = md.index("## 2. Evict stale credentials on failure")
         cc_pos = md.index("## Cross-Cutting Notes")
         slice2_block = md[slice2_pos:cc_pos]
-        self.assertIn("### Files", slice2_block)
+        self.assertIn("### Core Files", slice2_block)
         self.assertNotIn("### Heads Up", slice2_block)
         self.assertNotIn("### What to Test", slice2_block)
 
@@ -273,8 +280,8 @@ class TestWalkthroughGenerator(unittest.TestCase):
         self.assertIn("### خلاصه تغییرات", md)
         self.assertIn("بررسی گذرا (۱ فایل)", md)
         self.assertIn("## 1. همگام‌سازی تازه‌سازی توکن", md)
-        self.assertIn("### فایل‌ها", md)
         self.assertIn("### نکات حساس و ریسک‌ها", md)
+        self.assertIn("### فایل‌های اصلی", md)
         self.assertIn("### مواردی که باید تست شوند", md)
         self.assertIn("- [ ] تست انقضای توکن با JWT منقضی.", md)
 
@@ -743,6 +750,100 @@ class TestWalkthroughGenerator(unittest.TestCase):
         self.assertEqual(diffs["src/c14.ts"]["hunks"], [])
         total_bytes = len(json.dumps(diffs, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         self.assertLessEqual(total_bytes, 300 * 1024)
+
+    def test_render_markdown_tiered_files_and_supporting_drawer(self):
+        data = copy.deepcopy(self.sample_data_en)
+        sl = data["slices"][0]
+        sl["testSummary"] = "Covers token expiry race -> retry backoff."
+        sl["files"] = [
+            {
+                "role": "Token Service",
+                "path": "src/auth/token.ts",
+                "startLine": 1,
+                "endLine": 80,
+                "tier": "core",
+                "summary": "Core token parsing.",
+            },
+            {
+                "role": "Token Types",
+                "path": "src/auth/types.ts",
+                "startLine": 4,
+                "endLine": 19,
+                "tier": "supporting",
+                "summary": "Shared interfaces.",
+            },
+            {
+                "role": "Token Tests",
+                "path": "src/auth/token.test.ts",
+                "startLine": 1,
+                "endLine": 100,
+                "tier": "test",
+                "summary": "Unit tests for refresh.",
+            },
+        ]
+
+        md = render_markdown(data)
+        s1_pos = md.index("## 1. Deduplicate concurrent token refresh")
+        s2_pos = md.index("## 2. Evict stale credentials on failure")
+        s1_block = md[s1_pos:s2_pos]
+
+        # Exact order: summary -> Heads Up -> Core Files -> Supporting & Tests -> What to Test
+        hu_pos = s1_block.index("### Heads Up")
+        cf_pos = s1_block.index("### Core Files")
+        sup_pos = s1_block.index("<details>\n<summary>Supporting & Tests (2 files)</summary>")
+        qa_pos = s1_block.index("### What to Test")
+        self.assertLess(hu_pos, cf_pos)
+        self.assertLess(cf_pos, sup_pos)
+        self.assertLess(sup_pos, qa_pos)
+
+        # Core Files has checkbox; Supporting & Tests does NOT have checkboxes
+        cf_block = s1_block[cf_pos:sup_pos]
+        self.assertIn("- [ ] **Token Service** ([src/auth/token.ts:1-80](#)): Core token parsing.", cf_block)
+        self.assertNotIn("Token Types", cf_block)
+        self.assertNotIn("Token Tests", cf_block)
+
+        sup_block = s1_block[sup_pos:qa_pos]
+        self.assertIn("Covers token expiry race -> retry backoff.", sup_block)
+        self.assertIn("- **Token Types** ([src/auth/types.ts:4-19](#)): Shared interfaces.", sup_block)
+        self.assertIn("- **Token Tests** ([src/auth/token.test.ts:1-100](#)): Unit tests for refresh.", sup_block)
+        self.assertNotIn("- [ ]", sup_block)
+        self.assertLess(
+            sup_block.index("Covers token expiry race"),
+            sup_block.index("Token Types"),
+        )
+
+        # Persian localization + testSummary-only drawer (no supporting/test files)
+        fa_data = copy.deepcopy(self.sample_data_fa)
+        fa_data["slices"][0]["testSummary"] = "بررسی انقضا -> تلاش مجدد."
+        fa_md = render_markdown(fa_data)
+        self.assertIn("<details>\n<summary>فایل‌های پشتیبان و تست‌ها</summary>", fa_md)
+        self.assertIn("بررسی انقضا ← تلاش مجدد.", fa_md)
+
+    def test_compile_walkthrough_extracts_diffs_for_all_file_tiers(self):
+        spec = copy.deepcopy(self.sample_data_en)
+        spec["slices"] = [
+            {
+                "id": "tiered-diffs",
+                "title": "Tiered diffs",
+                "summary": ["Checks diff extraction across tiers."],
+                "files": [
+                    {"role": "Core", "path": "src/core.ts", "startLine": 1, "tier": "core", "summary": "Core."},
+                    {"role": "Sup", "path": "src/sup.ts", "startLine": 1, "tier": "supporting", "summary": "Sup."},
+                    {"role": "Test", "path": "src/core.test.ts", "startLine": 1, "tier": "test", "summary": "Test."},
+                ],
+            }
+        ]
+        overrides = {
+            p: {
+                "status": "modified",
+                "hunks": [{"oldStart": 1, "oldCount": 1, "newStart": 1, "newCount": 1, "header": "@@ -1 +1 @@", "lines": [{"t": "+", "c": p}]}],
+            }
+            for p in ("src/core.ts", "src/sup.ts", "src/core.test.ts")
+        }
+        result = compile_walkthrough(spec, diffs=overrides, write_files=False)
+        payload = self._extract_html_payload(result.html)
+        for p in ("src/core.ts", "src/sup.ts", "src/core.test.ts"):
+            self.assertIn(p, payload["diffs"])
 
 
 if __name__ == "__main__":

@@ -57,7 +57,8 @@ LOCALIZED_LABELS = {
         "split": "Split Recommendation",
         "overview": "Overview",
         "heads_up": "Heads Up",
-        "files_section": "Files",
+        "files_section": "Core Files",
+        "supporting_tests": "Supporting & Tests",
         "skim": "Skim",
         "test": "What to Test",
         "files": "files",
@@ -72,7 +73,8 @@ LOCALIZED_LABELS = {
         "split": "پیشنهاد تفکیک برنچ",
         "overview": "خلاصه تغییرات",
         "heads_up": "نکات حساس و ریسک‌ها",
-        "files_section": "فایل‌ها",
+        "files_section": "فایل‌های اصلی",
+        "supporting_tests": "فایل‌های پشتیبان و تست‌ها",
         "skim": "بررسی گذرا",
         "test": "مواردی که باید تست شوند",
         "files": "فایل",
@@ -87,7 +89,8 @@ LOCALIZED_LABELS = {
         "split": "Aufteilungsempfehlung",
         "overview": "Überblick",
         "heads_up": "Achtung: Risiken & Fallstricke",
-        "files_section": "Dateien",
+        "files_section": "Kerndateien",
+        "supporting_tests": "Unterstützung & Tests",
         "skim": "Überfliegen",
         "test": "Was getestet werden sollte",
         "files": "Dateien",
@@ -102,7 +105,8 @@ LOCALIZED_LABELS = {
         "split": "Sugerencia de División",
         "overview": "Resumen",
         "heads_up": "Puntos Críticos y Riesgos",
-        "files_section": "Archivos",
+        "files_section": "Archivos Principales",
+        "supporting_tests": "Soporte y Pruebas",
         "skim": "Vistazo rápido",
         "test": "Qué Probar",
         "files": "archivos",
@@ -213,6 +217,23 @@ def _render_heads_up_items(
             lines.append(f"  - *{labels['check']} {look_for}*")
 
 
+def _format_file_item(item: Dict[str, Any], is_rtl: bool, checkbox: bool) -> str:
+    anchor = format_ref_anchor(item)
+    role = fix_rtl_arrows(item["role"], is_rtl)
+    summary = fix_rtl_arrows(item["summary"], is_rtl)
+    prefix = "- [ ] " if checkbox else "- "
+    return f"{prefix}**{role}** {anchor}: {summary}"
+
+
+def _render_qa_items(
+    lines: List[str], qa: List[str], labels: Dict[str, str], is_rtl: bool
+) -> None:
+    lines.append(f"### {labels['test']}")
+    for t in qa:
+        lines.append(f"- [ ] {fix_rtl_arrows(t, is_rtl)}")
+    lines.append("")
+
+
 def _render_heads_up_and_qa(
     lines: List[str], section: Dict[str, Any], labels: Dict[str, str], is_rtl: bool
 ) -> None:
@@ -224,10 +245,7 @@ def _render_heads_up_and_qa(
 
     qa = section.get("qa") or []
     if qa:
-        lines.append(f"### {labels['test']}")
-        for t in qa:
-            lines.append(f"- [ ] {fix_rtl_arrows(t, is_rtl)}")
-        lines.append("")
+        _render_qa_items(lines, qa, labels, is_rtl)
 
 
 def render_markdown(data: Dict[str, Any]) -> str:
@@ -309,16 +327,57 @@ def render_markdown(data: Dict[str, Any]) -> str:
             lines.append(fix_rtl_arrows(p, is_rtl))
         lines.append("")
 
-        # Files checklist
-        lines.append(f"### {labels['files_section']}")
-        for item in sl["files"]:
-            anchor = format_ref_anchor(item)
-            role = fix_rtl_arrows(item["role"], is_rtl)
-            summary = fix_rtl_arrows(item["summary"], is_rtl)
-            lines.append(f"- [ ] **{role}** {anchor}: {summary}")
-        lines.append("")
+        heads_up = sl.get("headsUp") or []
+        if heads_up:
+            lines.append(f"### {labels['heads_up']}")
+            _render_heads_up_items(lines, heads_up, labels, is_rtl)
+            lines.append("")
 
-        _render_heads_up_and_qa(lines, sl, labels, is_rtl)
+        core_files = [
+            it for it in sl["files"] if (it.get("tier") or "core") == "core"
+        ]
+        sup_files = [
+            it for it in sl["files"] if it.get("tier") in ("supporting", "test")
+        ]
+
+        # Core Files checklist
+        if core_files:
+            lines.append(f"### {labels['files_section']}")
+            for item in core_files:
+                lines.append(_format_file_item(item, is_rtl, True))
+            lines.append("")
+
+        # Collapsed Supporting & Tests drawer
+        test_summary = sl.get("testSummary")
+        if sup_files or test_summary:
+            if sup_files:
+                sup_count = (
+                    to_persian_digits(len(sup_files)) if is_fa else str(len(sup_files))
+                )
+                sup_unit = (
+                    labels["file_singular"] if len(sup_files) == 1 else labels["files"]
+                )
+                drawer_title = (
+                    f"{labels['supporting_tests']} ({sup_count} {sup_unit})"
+                )
+            else:
+                drawer_title = labels["supporting_tests"]
+            lines.append("<details>")
+            lines.append(f"<summary>{drawer_title}</summary>")
+            lines.append("")
+            if test_summary:
+                lines.append(fix_rtl_arrows(test_summary, is_rtl))
+                lines.append("")
+            if sup_files:
+                for item in sup_files:
+                    lines.append(_format_file_item(item, is_rtl, False))
+                lines.append("")
+            lines.append("</details>")
+            lines.append("")
+
+        qa = sl.get("qa") or []
+        if qa:
+            _render_qa_items(lines, qa, labels, is_rtl)
 
     # Optional Cross-Cutting section
     cc = data.get("crossCutting")

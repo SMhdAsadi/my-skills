@@ -242,8 +242,8 @@ class TestWalkthroughTemplate(unittest.TestCase):
         size_kb = len(self.content.encode("utf-8")) / 1024
         self.assertLess(
             size_kb,
-            46,
-            f"Template size is {size_kb:.1f} KB, expected < 46 KB without base64 bloat",
+            48,
+            f"Template size is {size_kb:.1f} KB, expected < 48 KB without base64 bloat",
         )
 
     def test_no_embedded_base64_or_external_cdns(self):
@@ -471,8 +471,8 @@ if (s1Tog.getAttribute('aria-expanded') !== 'false' || s1Body.hidden !== true) {
 if (s2Tog.getAttribute('aria-expanded') !== 'false' || s2Body.hidden !== true) {{
   throw new Error('Slice 2 must start collapsed by default');
 }}
-if (s1Prog.textContent !== '0/2') throw new Error('Expected Slice 1 progress 0/2, got ' + s1Prog.textContent);
-if (s2Prog.textContent !== '0/1') throw new Error('Expected Slice 2 progress 0/1, got ' + s2Prog.textContent);
+if (s1Prog.textContent !== '0/1 core · 1 heads up') throw new Error('Expected Slice 1 progress "0/1 core · 1 heads up", got ' + s1Prog.textContent);
+if (s2Prog.textContent !== '0/1 core') throw new Error('Expected Slice 2 progress "0/1 core", got ' + s2Prog.textContent);
 
 // Expand Slice 1 -> persists in rw-expanded:a1b2c3d
 s1Tog.onclick();
@@ -488,7 +488,7 @@ if (savedExpanded.length !== 1 || savedExpanded[0] !== 'token-refresh') {{
 const s1Checks = sliceEls[0].querySelectorAll('input');
 s1Checks[0].checked = true;
 s1Checks[0].onchange();
-if (s1Prog.textContent !== '1/2') throw new Error('Expected Slice 1 progress 1/2 after check, got ' + s1Prog.textContent);
+if (s1Prog.textContent !== '1/1 core · 1 heads up') throw new Error('Expected Slice 1 progress "1/1 core · 1 heads up" after check, got ' + s1Prog.textContent);
 if (s1Tog.getAttribute('aria-expanded') !== 'true' || s1Body.hidden !== false) {{
   throw new Error('Checking item must NEVER auto-collapse slice');
 }}
@@ -497,14 +497,14 @@ if (savedFiles.length !== 1 || savedFiles[0] !== 'token-refresh:0') {{
   throw new Error('Unexpected rw-files persistence: ' + JSON.stringify(savedFiles));
 }}
 
-// Reload with persisted storage -> Slice 1 stays expanded with 1/2, Slice 2 stays collapsed & unchecked
+// Reload with persisted storage -> Slice 1 stays expanded with 1/1 core · 1 heads up, Slice 2 stays collapsed & unchecked
 appEl.children = [];
 vm.runInNewContext(patched, sandbox);
 const reloadedSlices = appEl.querySelectorAll('.slice');
 if (reloadedSlices[0].querySelector('.sl-tog').getAttribute('aria-expanded') !== 'true' || reloadedSlices[0].querySelector('.sl-body').hidden !== false) {{
   throw new Error('Slice 1 expanded state did not persist across reload');
 }}
-if (reloadedSlices[0].querySelector('.sl-prog').textContent !== '1/2') {{
+if (reloadedSlices[0].querySelector('.sl-prog').textContent !== '1/1 core · 1 heads up') {{
   throw new Error('Slice 1 progress did not persist across reload');
 }}
 if (reloadedSlices[1].querySelector('.sl-tog').getAttribute('aria-expanded') !== 'false' || reloadedSlices[1].querySelector('.sl-body').hidden !== true) {{
@@ -697,7 +697,7 @@ appEl.children = [];
 vm.runInNewContext(patched, sandbox);
 if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected dir=rtl for fa');
 const faProg = appEl.querySelector('.sl-prog').textContent;
-if (faProg !== '۰/۲') throw new Error('Expected Persian digits ۰/۲ in progress, got ' + faProg);
+if (faProg !== '۰/۱ اصلی · ۱ نکته حساس') throw new Error('Expected Persian progress ۰/۱ اصلی · ۱ نکته حساس, got ' + faProg);
 const faCcProg = appEl.querySelector('.cc').querySelector('.sl-prog');
 if (!faCcProg || faCcProg.textContent !== '۰/۱') throw new Error('Expected Persian digits ۰/۱ in Cross-Cutting progress, got ' + (faCcProg && faCcProg.textContent));
 const faDump = textDump(appEl);
@@ -2271,6 +2271,185 @@ console.log('AUTO_UNIFIED_OK');
             f"Node auto-unified check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("AUTO_UNIFIED_OK", res.stdout)
+
+    def test_tiered_slice_files_supporting_drawer_and_heads_up_order_in_node(self):
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["slices"][0]["testSummary"] = "Covers valid refresh, expired token, and concurrent queue replay."
+        payload["slices"][0]["files"] = [
+            {
+                "role": "Refresh Interceptor",
+                "path": "src/auth/refresh.ts",
+                "startLine": 12,
+                "endLine": 58,
+                "summary": "Queues concurrent 401 requests.",
+                "tier": "core",
+            },
+            {
+                "role": "Auth Types",
+                "path": "src/auth/types.ts",
+                "startLine": 1,
+                "endLine": 10,
+                "summary": "Adds TokenState interface.",
+                "tier": "supporting",
+            },
+            {
+                "role": "Refresh Unit Tests",
+                "path": "src/auth/refresh.test.ts",
+                "startLine": 1,
+                "endLine": 35,
+                "summary": "Verifies single-flight refresh behavior.",
+                "tier": "test",
+            },
+        ]
+        payload["slices"][1]["files"] = [
+            {
+                "role": "Token Eviction Test",
+                "path": "src/auth/token.test.ts",
+                "startLine": 1,
+                "endLine": 20,
+                "summary": "Tests eviction cleanup.",
+                "tier": "test",
+            }
+        ]
+        payload["diffs"] = {
+            "src/auth/refresh.ts": {
+                "status": "modified",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 12,
+                        "oldCount": 1,
+                        "newStart": 12,
+                        "newCount": 1,
+                        "header": "@@ -12,1 +12,1 @@",
+                        "lines": [{"t": "+", "c": "const q = [];"}],
+                    }
+                ],
+            },
+            "src/auth/refresh.test.ts": {
+                "status": "added",
+                "truncated": False,
+                "hunks": [
+                    {
+                        "oldStart": 0,
+                        "oldCount": 0,
+                        "newStart": 1,
+                        "newCount": 1,
+                        "header": "@@ -0,0 +1,1 @@",
+                        "lines": [{"t": "+", "c": "test('refresh', () => {});"}],
+                    }
+                ],
+            },
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+const payload = {json.dumps(payload)};
+{NODE_DOM_PREAMBLE}
+const patched = {json.dumps(script)}.replace(
+  "const raw = document.getElementById('rw-data')?.textContent;",
+  "globalThis.__rwCheck = check; const raw = document.getElementById('rw-data')?.textContent;"
+);
+
+// 1. Runtime validator check() accepts valid tier & testSummary, rejects invalid
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext(patched, sandbox);
+
+for (const badMut of [
+  d => {{ d.slices[0].files[0].tier = 'optional'; }},
+  d => {{ d.slices[0].files[0].tier = 42; }},
+  d => {{ d.slices[0].testSummary = ''; }},
+  d => {{ d.slices[0].testSummary = '(src/auth/refresh.test.ts) Covers refresh.'; }},
+]) {{
+  const bad = JSON.parse(JSON.stringify(payload));
+  badMut(bad);
+  let threw = false;
+  try {{ sandbox.__rwCheck(bad); }} catch (e) {{ threw = true; }}
+  if (!threw) throw new Error('Expected check(d) to reject invalid tier/testSummary');
+}}
+
+// 2. Slice 1 header counts, section order, Core checkboxes, and collapsed Supporting & Tests drawer
+const slices = appEl.querySelectorAll('.slice');
+const s1Prog = slices[0].querySelector('.sl-prog').textContent;
+if (s1Prog !== '1/1 core · 2 supporting · 1 heads up'.replace('1/1', '0/1')) {{
+  throw new Error('Unexpected Slice 1 progress: ' + s1Prog);
+}}
+const s2Prog = slices[1].querySelector('.sl-prog').textContent;
+if (s2Prog !== '0/0 core · 1 supporting') {{
+  throw new Error('Unexpected Slice 2 progress: ' + s2Prog);
+}}
+
+const s1Body = slices[0].querySelector('.sl-body');
+const bodyDump = textDump(s1Body);
+const idxSum = bodyDump.indexOf('Coordinates parallel 401');
+const idxHu = bodyDump.indexOf('Heads up');
+const idxCore = bodyDump.indexOf('Core Files');
+const idxSup = bodyDump.indexOf('Supporting & Tests (2 files)');
+const idxQa = bodyDump.indexOf('What to test');
+if (!(idxSum >= 0 && idxSum < idxHu && idxHu < idxCore && idxCore < idxSup && idxSup < idxQa)) {{
+  throw new Error('Unexpected slice section order: ' + JSON.stringify({{ idxSum, idxHu, idxCore, idxSup, idxQa }}));
+}}
+
+// Only Core Files have checkboxes
+const coreChecks = s1Body.querySelectorAll('ul.chk')[0].querySelectorAll('input');
+if (coreChecks.length !== 1) throw new Error('Expected 1 core checkbox, got ' + coreChecks.length);
+
+// Supporting & Tests drawer is collapsed by default (no open attr), has testSummary above ul.sup-l, no checkboxes, and working inline diff
+const supDetails = s1Body.querySelector('details.sup');
+if (!supDetails) throw new Error('Expected details.sup in Slice 1');
+if (supDetails.getAttribute('open') != null) throw new Error('Expected details.sup to be collapsed by default');
+if (supDetails.querySelectorAll('input').length !== 0) throw new Error('Supporting & Tests must not render checkboxes');
+const supDump = textDump(supDetails);
+if (supDump.indexOf('Covers valid refresh') < 0 || supDump.indexOf('Covers valid refresh') > supDump.indexOf('Auth Types')) {{
+  throw new Error('Expected testSummary inside details.sup above supporting file entries');
+}}
+const supItems = supDetails.querySelector('ul.sup-l').querySelectorAll('li');
+if (supItems.length !== 2) throw new Error('Expected 2 supporting/test items, got ' + supItems.length);
+const testDiffTog = supItems[1].querySelector('.df-tog');
+if (!testDiffTog) throw new Error('Expected .df-tog on test file inside Supporting & Tests');
+testDiffTog.onclick();
+if (supItems[1].querySelector('.df-body').hidden !== false) {{
+  throw new Error('Expected inline diff to open for test file inside Supporting & Tests');
+}}
+
+// Check core file -> updates core count while preserving supporting & heads up counts
+coreChecks[0].checked = true;
+coreChecks[0].onchange();
+if (slices[0].querySelector('.sl-prog').textContent !== '1/1 core · 2 supporting · 1 heads up') {{
+  throw new Error('Unexpected Slice 1 progress after check: ' + slices[0].querySelector('.sl-prog').textContent);
+}}
+
+// Slice 2 has 0 core files: no Core Files heading, only details.sup
+const s2Body = slices[1].querySelector('.sl-body');
+if (textDump(s2Body).includes('Core Files')) throw new Error('Slice 2 with 0 core files must omit Core Files heading');
+if (!s2Body.querySelector('details.sup')) throw new Error('Slice 2 must render details.sup');
+
+// 3. Persian localization for slice counts and Supporting & Tests
+storage.clear();
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext(patched, sandbox);
+const faProg = appEl.querySelectorAll('.slice')[0].querySelector('.sl-prog').textContent;
+if (faProg !== '۰/۱ اصلی · ۲ پشتیبان · ۱ نکته حساس') {{
+  throw new Error('Unexpected Persian slice progress: ' + faProg);
+}}
+const faSupSummary = appEl.querySelectorAll('.slice')[0].querySelector('details.sup').querySelector('summary').textContent;
+if (faSupSummary !== 'فایل‌های پشتیبان و تست‌ها (۲ فایل)') {{
+  throw new Error('Unexpected Persian Supporting & Tests summary: ' + faSupSummary);
+}}
+
+console.log('TIERED_SLICE_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node tiered slice check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("TIERED_SLICE_OK", res.stdout)
 
 
 if __name__ == "__main__":

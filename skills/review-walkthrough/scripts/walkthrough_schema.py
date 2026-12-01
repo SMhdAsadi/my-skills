@@ -26,6 +26,8 @@ VALID_EDITORS = {
 
 VALID_STATUSES = {"modified", "added", "deleted"}
 
+VALID_TIERS = {"core", "supporting", "test"}
+
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 # Detects parenthesized path prefix like "(Bar.tsx:35):" or "(src/a.ts:1-2):"
 LEADING_PATH_PREFIX_RE = re.compile(
@@ -246,6 +248,11 @@ def validate_walkthrough(data: Dict[str, Any]) -> Dict[str, Any]:
         _check_non_empty_str(sl.get("title"), f"{ctx}.title")
         _check_str_list(sl.get("summary"), f"{ctx}.summary", min_len=1)
 
+        test_summary = sl.get("testSummary")
+        if test_summary is not None:
+            _check_non_empty_str(test_summary, f"{ctx}.testSummary")
+            _check_pure_prose(test_summary, f"{ctx}.testSummary")
+
         files = sl.get("files")
         if not isinstance(files, list) or len(files) < 1:
             raise ValidationError(
@@ -259,6 +266,11 @@ def validate_walkthrough(data: Dict[str, Any]) -> Dict[str, Any]:
             summary = item.get("summary")
             _check_non_empty_str(summary, f"{fctx}.summary")
             _check_pure_prose(summary, f"{fctx}.summary")
+            tier = item.get("tier")
+            if tier is not None and tier not in VALID_TIERS:
+                raise ValidationError(
+                    f"{fctx}.tier must be one of {sorted(VALID_TIERS)}, got: {tier!r}"
+                )
             _check_ref(item, fctx)
 
         heads_up = sl.get("headsUp")

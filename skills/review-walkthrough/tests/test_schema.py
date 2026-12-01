@@ -388,6 +388,54 @@ class TestWalkthroughSchema(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate_walkthrough(bad_ed)
 
+    def test_accepts_valid_tier_and_test_summary_and_rejects_invalid(self):
+        data = copy.deepcopy(self.valid_data)
+        data["slices"][0]["testSummary"] = "Covers token expiry race and retry backoff."
+        data["slices"][0]["files"][0]["tier"] = "core"
+        data["slices"][0]["files"][1]["tier"] = "supporting"
+        data["slices"][0]["files"].append(
+            {
+                "role": "Token Tests",
+                "path": "src/auth/token.test.ts",
+                "startLine": 1,
+                "endLine": 40,
+                "tier": "test",
+                "summary": "Unit tests for token refresh.",
+            }
+        )
+        validated = validate_walkthrough(data)
+        self.assertEqual(validated["slices"][0]["files"][2]["tier"], "test")
+        self.assertEqual(
+            validated["slices"][0]["testSummary"],
+            "Covers token expiry race and retry backoff.",
+        )
+
+        # Invalid tier
+        bad_tier = copy.deepcopy(data)
+        bad_tier["slices"][0]["files"][0]["tier"] = "optional"
+        with self.assertRaises(ValidationError) as ctx:
+            validate_walkthrough(bad_tier)
+        self.assertIn("tier", str(ctx.exception))
+
+        # Empty testSummary
+        empty_ts = copy.deepcopy(data)
+        empty_ts["slices"][0]["testSummary"] = "   "
+        with self.assertRaises(ValidationError):
+            validate_walkthrough(empty_ts)
+
+        # Non-string testSummary
+        int_ts = copy.deepcopy(data)
+        int_ts["slices"][0]["testSummary"] = 123
+        with self.assertRaises(ValidationError):
+            validate_walkthrough(int_ts)
+
+        # Leading parenthesized path prefix in testSummary
+        prefix_ts = copy.deepcopy(data)
+        prefix_ts["slices"][0]["testSummary"] = "(token.test.ts:1-40): Covers expiry."
+        with self.assertRaises(ValidationError) as ctx2:
+            validate_walkthrough(prefix_ts)
+        self.assertIn("pure prose", str(ctx2.exception).lower())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -845,6 +845,108 @@ class TestWalkthroughGenerator(unittest.TestCase):
         for p in ("src/core.ts", "src/sup.ts", "src/core.test.ts"):
             self.assertIn(p, payload["diffs"])
 
+    def test_compile_walkthrough_computes_code_only_stats_and_raw_stats_from_git(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir) / "repo"
+            repo.mkdir()
+
+            def run_git(*args):
+                res = subprocess.run(
+                    ["git", "-C", str(repo), *args],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, f"git {' '.join(args)} failed: {res.stderr}")
+                return res.stdout
+
+            run_git("init", "-b", "main")
+            run_git("config", "user.email", "test@example.com")
+            run_git("config", "user.name", "Test User")
+
+            (repo / "src").mkdir()
+            (repo / "src" / "app.ts").write_text("const a = 1;\nconst b = 2;\n", encoding="utf-8")
+            (repo / "src" / "old_skim.ts").write_text("export const x = 1;\n", encoding="utf-8")
+            (repo / "package-lock.json").write_text('{"v":1}\n', encoding="utf-8")
+            run_git("add", ".")
+            run_git("commit", "-m", "base")
+
+            run_git("checkout", "-b", "feat/stats")
+            # Modified code file: +2 / -1
+            (repo / "src" / "app.ts").write_text(
+                "const a = 1;\nconst b = 20;\nconst c = 30;\n", encoding="utf-8"
+            )
+            # Renamed file listed in skim by old path: +1 / -0
+            run_git("mv", "src/old_skim.ts", "src/new_skim.ts")
+            (repo / "src" / "new_skim.ts").write_text(
+                "export const x = 1;\nexport const y = 2;\n", encoding="utf-8"
+            )
+            # Skim lockfile: +3 / -1
+            (repo / "package-lock.json").write_text(
+                '{"v":2,\n"a":1,\n"b":2}\n', encoding="utf-8"
+            )
+            # Binary file in code (not in skim): 0 / 0, counted as 1 file
+            (repo / "logo.bin").write_bytes(b"\x00\x01\x02\x03\xff\xfe")
+            run_git("add", ".")
+            run_git("commit", "-m", "feat")
+
+            spec = {
+                "schemaVersion": 3,
+                "meta": {
+                    "title": "Code-only stats",
+                    "branch": "feat/stats",
+                    "base": "main",
+                    "headSha": "HEAD",
+                    "stats": {"files": 999, "added": 999, "removed": 999},
+                    "markdownPath": str(repo / "walkthrough.md"),
+                },
+                "lang": "en",
+                "repo": {"name": "repo", "root": str(repo), "defaultEditor": "vscode"},
+                "overview": {
+                    "title": "Overview",
+                    "summary": ["Tests code-only stats."],
+                    "affects": "app",
+                    "skim": [
+                        "package-lock.json",
+                        "src/old_skim.ts",
+                    ],
+                },
+                "slices": [
+                    {
+                        "id": "s1",
+                        "title": "App & Logo",
+                        "summary": ["Updates app and logo."],
+                        "files": [
+                            {"role": "App", "path": "src/app.ts", "startLine": 1, "summary": "App."},
+                            {"role": "Logo", "path": "logo.bin", "startLine": 1, "summary": "Logo."},
+                        ],
+                    }
+                ],
+            }
+
+            result = compile_walkthrough(spec, out_dir=repo, write_files=False)
+            # Raw totals across all 4 files: src/app.ts (+2/-1), src/new_skim.ts (+1/-0), package-lock.json (+3/-1), logo.bin (0/0)
+            self.assertEqual(result.data["meta"]["rawStats"], {"files": 4, "added": 6, "removed": 2})
+            # Code-only stats (excluding package-lock.json and renamed old_skim->new_skim): src/app.ts (+2/-1) + logo.bin (0/0)
+            self.assertEqual(result.data["meta"]["stats"], {"files": 2, "added": 2, "removed": 1})
+            self.assertIn("2 files (+2 / -1)", result.markdown)
+            payload = self._extract_html_payload(result.html)
+            self.assertEqual(payload["meta"]["stats"], {"files": 2, "added": 2, "removed": 1})
+            self.assertEqual(payload["meta"]["rawStats"], {"files": 4, "added": 6, "removed": 2})
+
+            # Empty skim -> stats == rawTotals and rawStats omitted (or equal)
+            spec_no_skim = copy.deepcopy(spec)
+            spec_no_skim["overview"]["skim"] = []
+            res_no_skim = compile_walkthrough(spec_no_skim, out_dir=repo, write_files=False)
+            self.assertEqual(res_no_skim.data["meta"]["stats"], {"files": 4, "added": 6, "removed": 2})
+            self.assertNotIn("rawStats", res_no_skim.data["meta"])
+
+    def test_compile_walkthrough_preserves_caller_stats_without_git_repo(self):
+        spec = copy.deepcopy(self.sample_data_en)
+        spec["meta"]["stats"] = {"files": 7, "added": 42, "removed": 9}
+        result = compile_walkthrough(spec, write_files=False)
+        self.assertEqual(result.data["meta"]["stats"], {"files": 7, "added": 42, "removed": 9})
+        self.assertNotIn("rawStats", result.data["meta"])
+
 
 if __name__ == "__main__":
     unittest.main()

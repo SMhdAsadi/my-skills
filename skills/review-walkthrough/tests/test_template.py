@@ -283,12 +283,14 @@ class TestWalkthroughTemplate(unittest.TestCase):
         self.assertIn("shaHint", self.content)
         self.assertIn(".sl-body[hidden]{display:block!important}", css)
         self.assertIn(".sl-tog svg{display:none!important}", css)
-        self.assertRegex(css, r"\.icon-btn\{")
+        self.assertNotRegex(css, r"\.icon-btn\{")
+        self.assertNotIn("browserCtl", self.content)
+        self.assertNotIn("browserUrl", self.content)
         print_blocks = re.findall(r"@media print\{(.*)\}", css)
         self.assertTrue(print_blocks, "Expected @media print blocks")
         pb = "\n".join(print_blocks)
         self.assertRegex(pb, r"\.sl-h\{[^}]*position\s*:\s*static")
-        self.assertIn(".icon-btn", pb)
+        self.assertNotIn(".icon-btn", pb)
 
     def test_print_rules_allow_card_flow_and_keep_atomic_items(self):
         css = re.search(r"<style>(.*?)</style>", self.content, re.DOTALL).group(1)
@@ -734,9 +736,8 @@ const faEdSel = appEl.querySelector('.ed-sel');
 if (faEdSel.getAttribute('aria-label') !== 'ویرایشگر') {{
   throw new Error('Expected Persian aria-label ویرایشگر on .ed-sel, got ' + faEdSel.getAttribute('aria-label'));
 }}
-const faBrowserBtn = appEl.querySelector('.hdr').querySelector('a.icon-btn');
-if (!faBrowserBtn || faBrowserBtn.getAttribute('aria-label') !== 'باز کردن در مرورگر' || faBrowserBtn.getAttribute('title') !== 'باز کردن در مرورگر') {{
-  throw new Error('Expected Persian open-in-browser label on .hdr a.icon-btn, got ' + (faBrowserBtn && faBrowserBtn.getAttribute('aria-label')));
+if (appEl.querySelector('.hdr').querySelector('a.icon-btn')) {{
+  throw new Error('Did not expect removed open-in-browser .hdr a.icon-btn');
 }}
 const faAddDot = appEl.querySelector('.std.add');
 const faDelDot = appEl.querySelector('.std.del');
@@ -771,41 +772,61 @@ if (!edSel) throw new Error('Expected .ed-sel');
 if (edSel.getAttribute('aria-label') !== 'Editor') {{
   throw new Error('Expected English aria-label Editor on .ed-sel, got ' + edSel.getAttribute('aria-label'));
 }}
-const enBrowserBtn = appEl.querySelector('.hdr').querySelector('a.icon-btn');
-if (!enBrowserBtn || enBrowserBtn.getAttribute('aria-label') !== 'Open in browser' || enBrowserBtn.getAttribute('title') !== 'Open in browser') {{
-  throw new Error('Expected English open-in-browser label on .hdr a.icon-btn');
+if (appEl.querySelector('.hdr').querySelector('a.icon-btn')) {{
+  throw new Error('Did not expect removed open-in-browser .hdr a.icon-btn');
 }}
-if (enBrowserBtn.getAttribute('target') !== '_blank' || !String(enBrowserBtn.getAttribute('rel') || '').includes('noopener')) {{
-  throw new Error('Expected target=_blank and rel=noopener on .hdr a.icon-btn');
-}}
-if (enBrowserBtn.getAttribute('href') !== 'file:///tmp/walkthrough.html') {{
-  throw new Error('Expected file:// fallback href from markdownPath, got ' + enBrowserBtn.getAttribute('href'));
-}}
-let openedArgs = null;
-const browserSandbox = Object.assign({{}}, sandbox, {{
-  location: {{ hash: '', href: 'https://review.local/walkthrough.html' }},
-  window: {{ scrollTo() {{}}, open(...args) {{ openedArgs = args; return {{}}; }} }},
-}});
-dataEl.textContent = JSON.stringify(valid);
+// 3e. rawStats validation, skim count indicator, and rawStats tooltip
+const rawStatsPayload = JSON.parse(JSON.stringify(valid));
+rawStatsPayload.meta.stats = {{ files: 2, added: 20, removed: 5 }};
+rawStatsPayload.meta.rawStats = {{ files: 4, added: 120, removed: 15 }};
+rawStatsPayload.overview.skim = ['package-lock.json', 'README.md'];
+dataEl.textContent = JSON.stringify(rawStatsPayload);
 appEl.children = [];
-vm.runInNewContext(patched, browserSandbox);
-const liveBtn = appEl.querySelector('.hdr').querySelector('a.icon-btn');
-if (!liveBtn || liveBtn.getAttribute('href') !== 'https://review.local/walkthrough.html') {{
-  throw new Error('Expected current location.href on .hdr a.icon-btn, got ' + (liveBtn && liveBtn.getAttribute('href')));
+vm.runInNewContext(patched, sandbox);
+const enMetaText = textDump(appEl.querySelector('.meta-line'));
+if (!enMetaText.includes('2 files') || !enMetaText.includes('2 skim')) {{
+  throw new Error('Expected code-only stats and 2 skim in .meta-line, got: ' + enMetaText);
 }}
-liveBtn.onclick({{ preventDefault() {{}} }});
-if (!openedArgs || openedArgs[0] !== 'https://review.local/walkthrough.html' || openedArgs[1] !== '_blank' || !String(openedArgs[2] || '').includes('noopener')) {{
-  throw new Error('Expected window.open with _blank and noopener, got ' + JSON.stringify(openedArgs));
+const enStatsSpan = appEl.querySelector('.meta-line').children[0];
+if (!enStatsSpan || !String(enStatsSpan.getAttribute('title') || '').includes('4 files (+120 / -15)')) {{
+  throw new Error('Expected rawStats tooltip on .meta-line stats span, got: ' + (enStatsSpan && enStatsSpan.getAttribute('title')));
 }}
-const fallbackSandbox = Object.assign({{}}, sandbox, {{
-  location: {{ hash: '', href: 'https://review.local/walkthrough.html' }},
-  window: {{ scrollTo() {{}}, open() {{ return null; }} }},
-}});
+// Persian rawStats tooltip and skim indicator
+const faRawPayload = JSON.parse(JSON.stringify(rawStatsPayload));
+faRawPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faRawPayload);
 appEl.children = [];
-vm.runInNewContext(patched, fallbackSandbox);
-appEl.querySelector('.hdr').querySelector('a.icon-btn').onclick({{ preventDefault() {{}} }});
-if (fallbackSandbox.location.href !== 'googlechrome://review.local/walkthrough.html') {{
-  throw new Error('Expected Chrome fallback URL when window.open returns null, got ' + fallbackSandbox.location.href);
+vm.runInNewContext(patched, sandbox);
+const faMetaText = textDump(appEl.querySelector('.meta-line'));
+if (!faMetaText.includes('۲ فایل') || !faMetaText.includes('۲')) {{
+  throw new Error('Expected Persian stats and skim count in .meta-line, got: ' + faMetaText);
+}}
+const faStatsSpan = appEl.querySelector('.meta-line').children[0];
+if (!faStatsSpan || !String(faStatsSpan.getAttribute('title') || '').includes('۴')) {{
+  throw new Error('Expected Persian rawStats tooltip on .meta-line stats span, got: ' + (faStatsSpan && faStatsSpan.getAttribute('title')));
+}}
+// Empty skim omits skim indicator and identical rawStats omits tooltip
+const noSkimPayload = JSON.parse(JSON.stringify(valid));
+noSkimPayload.overview.skim = [];
+noSkimPayload.meta.rawStats = JSON.parse(JSON.stringify(noSkimPayload.meta.stats));
+dataEl.textContent = JSON.stringify(noSkimPayload);
+appEl.children = [];
+vm.runInNewContext(patched, sandbox);
+const noSkimText = textDump(appEl.querySelector('.meta-line'));
+if (noSkimText.includes('skim')) {{
+  throw new Error('Did not expect skim indicator when overview.skim is empty: ' + noSkimText);
+}}
+if (appEl.querySelector('.meta-line').children[0].getAttribute('title')) {{
+  throw new Error('Did not expect rawStats tooltip when rawStats equals stats');
+}}
+// Invalid rawStats triggers fail()
+const badRawPayload = JSON.parse(JSON.stringify(valid));
+badRawPayload.meta.rawStats = {{ files: -1, added: 0, removed: 0 }};
+dataEl.textContent = JSON.stringify(badRawPayload);
+appEl.children = [];
+vm.runInNewContext(patched, sandbox);
+if (!textDump(appEl).includes('Invalid walkthrough data')) {{
+  throw new Error('Expected invalid rawStats to trigger fail()');
 }}
 dataEl.textContent = JSON.stringify(delPayload);
 appEl.children = [];

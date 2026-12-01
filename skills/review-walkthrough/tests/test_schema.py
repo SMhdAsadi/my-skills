@@ -436,6 +436,38 @@ class TestWalkthroughSchema(unittest.TestCase):
             validate_walkthrough(prefix_ts)
         self.assertIn("pure prose", str(ctx2.exception).lower())
 
+    def test_accepts_valid_raw_stats_and_rejects_invalid(self):
+        data = copy.deepcopy(self.valid_data)
+        data["meta"]["rawStats"] = {"files": 10, "added": 120, "removed": 30}
+        validated = validate_walkthrough(data)
+        self.assertEqual(
+            validated["meta"]["rawStats"],
+            {"files": 10, "added": 120, "removed": 30},
+        )
+
+        # Zero values are valid non-negative integers
+        zero_data = copy.deepcopy(self.valid_data)
+        zero_data["meta"]["rawStats"] = {"files": 0, "added": 0, "removed": 0}
+        validate_walkthrough(zero_data)
+
+        # Reject non-dict rawStats
+        bad_type = copy.deepcopy(self.valid_data)
+        bad_type["meta"]["rawStats"] = "10 files"
+        with self.assertRaises(ValidationError):
+            validate_walkthrough(bad_type)
+
+        # Reject missing key, negative int, bool, float
+        for bad_raw in (
+            {"files": 1, "added": 2},
+            {"files": -1, "added": 2, "removed": 0},
+            {"files": True, "added": 2, "removed": 0},
+            {"files": 1, "added": 2.5, "removed": 0},
+        ):
+            bad = copy.deepcopy(self.valid_data)
+            bad["meta"]["rawStats"] = bad_raw
+            with self.assertRaises(ValidationError):
+                validate_walkthrough(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

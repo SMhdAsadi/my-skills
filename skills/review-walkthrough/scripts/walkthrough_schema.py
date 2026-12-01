@@ -172,15 +172,19 @@ def validate_walkthrough(data: Dict[str, Any]) -> Dict[str, Any]:
     if md_path is not None:
         _check_non_empty_str(md_path, "meta.markdownPath")
 
-    stats = meta.get("stats")
-    if not isinstance(stats, dict):
-        raise ValidationError("meta.stats must be a dictionary")
-    for k in ("files", "added", "removed"):
-        val = stats.get(k)
-        if not _is_int(val) or val < 0:
-            raise ValidationError(
-                f"meta.stats.{k} must be an integer >= 0, got: {val!r}"
-            )
+    def _validate_stats(stats_obj: Any, field_name: str) -> None:
+        if not isinstance(stats_obj, dict):
+            raise ValidationError(f"{field_name} must be a dictionary")
+        for k in ("files", "added", "removed"):
+            val = stats_obj.get(k)
+            if not _is_int(val) or val < 0:
+                raise ValidationError(
+                    f"{field_name}.{k} must be an integer >= 0, got: {val!r}"
+                )
+
+    _validate_stats(meta.get("stats"), "meta.stats")
+    if meta.get("rawStats") is not None:
+        _validate_stats(meta.get("rawStats"), "meta.rawStats")
 
     # Repo validation
     repo = data.get("repo")

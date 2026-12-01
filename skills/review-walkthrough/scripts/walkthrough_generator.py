@@ -709,6 +709,89 @@ def _extract_git_diffs(
     return {k: v for k, v in parsed.items() if k in target_set}
 
 
+def _parse_numstat_z(raw: bytes) -> List[tuple[int, int, str, Optional[str]]]:
+    """Parse `git diff --numstat -M -z` output into (added, removed, new_path, old_path)."""
+    tokens = raw.split(b"\x00")
+    entries: List[tuple[int, int, str, Optional[str]]] = []
+    i = 0
+    n = len(tokens)
+    while i < n:
+        tok = tokens[i]
+        if not tok:
+            i += 1
+            continue
+        parts = tok.split(b"\t", 2)
+        if len(parts) != 3:
+            i += 1
+            continue
+        added_b, removed_b, path_b = parts
+        added = 0 if added_b == b"-" else int(added_b)
+        removed = 0 if removed_b == b"-" else int(removed_b)
+        if path_b == b"":
+            # Rename/copy: next two NUL-delimited tokens are old_path and new_path
+            if i + 2 >= n:
+                break
+            old_path = tokens[i + 1].decode("utf-8", errors="replace")
+            new_path = tokens[i + 2].decode("utf-8", errors="replace")
+            entries.append((added, removed, new_path, old_path))
+            i += 3
+        else:
+            new_path = path_b.decode("utf-8", errors="replace")
+            entries.append((added, removed, new_path, None))
+            i += 1
+    return entries
+
+
+def _compute_git_stats(
+    repo_root: str, base: str, skim_paths: List[str]
+) -> Optional[tuple[Dict[str, int], Dict[str, int]]]:
+    """Compute (code_stats, raw_stats) from `git diff --numstat -M -z`."""
+    if not repo_root or not base:
+        return None
+
+    rc, raw = _git_bytes(
+        repo_root,
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--numstat",
+        "-M",
+        "-z",
+        f"{base}...HEAD",
+    )
+    if rc != 0:
+        rc, raw = _git_bytes(
+            repo_root,
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--numstat",
+            "-M",
+            "-z",
+            base,
+        )
+    if rc != 0:
+        return None
+
+    skim_set = set(skim_paths)
+    raw_files = raw_added = raw_removed = 0
+    code_files = code_added = code_removed = 0
+    for added, removed, new_path, old_path in _parse_numstat_z(raw):
+        raw_files += 1
+        raw_added += added
+        raw_removed += removed
+        if new_path in skim_set or (old_path is not None and old_path in skim_set):
+            continue
+        code_files += 1
+        code_added += added
+        code_removed += removed
+
+    return (
+        {"files": code_files, "added": code_added, "removed": code_removed},
+        {"files": raw_files, "added": raw_added, "removed": raw_removed},
+    )
+
+
 def compile_walkthrough(
     spec: Union[Dict[str, Any], str, Path],
     *,
@@ -792,6 +875,18 @@ def compile_walkthrough(
         if input_file_path:
             raise ValidationError(f"{input_file_path}: {e}") from e
         raise
+
+    # 4b. Compute code-only meta.stats (and meta.rawStats when skim differs) from Git
+    if repo_root and base:
+        skim_paths = list(data.get("overview", {}).get("skim") or [])
+        computed = _compute_git_stats(repo_root, base, skim_paths)
+        if computed is not None:
+            code_stats, raw_stats = computed
+            data["meta"]["stats"] = code_stats
+            if raw_stats != code_stats:
+                data["meta"]["rawStats"] = raw_stats
+            else:
+                data["meta"].pop("rawStats", None)
 
     # 5. Determine if files should be written and target paths
     should_write = write_files

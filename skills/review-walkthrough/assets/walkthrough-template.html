@@ -59,13 +59,14 @@ code{font:.9em var(--mono);background:var(--code-bg);padding:.1em .35em;border-r
 .ref-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
 .ref-pill{display:inline-flex;align-items:center;gap:6px;background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font:13px/1.4 var(--mono);max-width:100%;transition:border-color .1s,background .1s}
 .ref-pill.open{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--code-bg))}
-.ref-pill .rl{color:var(--accent);text-decoration:none;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
-.ref-pill a.rl:hover,.ref-pill a.rl:focus-visible{text-decoration:underline}
+.rf-trig{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-width:0;text-align:start}
+.ref-pill .rl{color:var(--accent);direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.rf-trig:hover .rl,.rf-trig:focus-visible .rl{text-decoration:underline}
 .ref-pill svg{vertical-align:-2px}
-.cp-btn,.df-tog{background:none;border:0;padding:2px;color:var(--text-muted);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;transition:color .1s,background .1s}
-.cp-btn:hover,.df-tog:hover{color:var(--text);background:var(--border)}
+.ed-btn,.cp-btn{background:none;border:0;padding:2px;color:var(--text-muted);cursor:pointer;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;transition:color .1s,background .1s}
+.ed-btn[hidden]{display:none}
+.ed-btn:hover,.cp-btn:hover{color:var(--text);background:var(--border)}
 .cp-btn.done{color:var(--add)}
-.df-tog[aria-expanded=true]{color:var(--accent)}
 .std{width:8px;height:8px;border-radius:50%;flex:none}
 .std.add{background:var(--add)}
 .std.del{background:var(--del)}
@@ -80,8 +81,8 @@ ul.pl li{padding-inline-start:16px;position:relative;margin-bottom:8px}
 ul.pl li::before{content:"";position:absolute;inset-inline-start:0;top:.85em;width:6px;height:2px;background:var(--text-muted)}
 details.skim,details.sup{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}
 details.skim summary,details.sup summary{cursor:pointer;color:var(--text-muted);font-size:14px;font-weight:600;user-select:none}
-details.skim ul{margin:10px 0 0;padding-inline-start:18px}
-details.skim li{margin-bottom:4px}
+details.skim ul{list-style:none;margin:10px 0 0;padding:0}
+details.skim li{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 details.sup>p{margin:10px 0 6px}
 ul.sup-l{list-style:none;margin:10px 0 0;padding:0}
 ul.sup-l li{padding:10px 0;border-top:1px solid var(--border)}
@@ -138,7 +139,7 @@ html[dir=rtl] .sl-tog[aria-expanded=false] svg{transform:rotate(90deg)}
 .df-bar .actions{gap:6px}
 svg{flex:none}
 @media(min-width:961px){html.dv-split .wrap{max-width:min(1280px,calc(100vw - 32px))}}
-@media print{.seg,.ed-sel,.cp-btn,.sl-tog svg{display:none!important}.df-tog,.df-bar,.df-btn,.df-col{display:none!important}.df-body[hidden]{display:none!important}html.dv-split .wrap{max-width:780px}.sl-h{position:static;border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}.sl-body[hidden]{display:block!important}.card{margin-bottom:16px}.hu-item,.co,ul.chk li{break-inside:avoid}h1,h2,h3,h4,.sl-h{break-after:avoid}}
+@media print{.seg,.ed-sel,.cp-btn,.ed-btn,.sl-tog svg{display:none!important}.df-bar,.df-btn,.df-col{display:none!important}.df-body[hidden]{display:none!important}html.dv-split .wrap{max-width:780px}.sl-h{position:static;border-radius:7px 7px 0 0;border-bottom:1px solid var(--border)}.sl-body[hidden]{display:block!important}.card{margin-bottom:16px}.hu-item,.co,ul.chk li{break-inside:avoid}h1,h2,h3,h4,.sl-h{break-after:avoid}}
 </style>
 </head>
 <body>
@@ -151,11 +152,11 @@ const EDITORS=['vscode','cursor','windsurf','zed','android-studio','goland','ide
 const VALID_ED=['vscode','vscode-insiders','cursor','windsurf','vscodium','zed','idea','goland','android-studio','studio','webstorm','pycharm','copy'];
 const ED_LABELS={vscode:'VS Code','vscode-insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',zed:'Zed','android-studio':'Android Studio',goland:'GoLand',webstorm:'WebStorm',pycharm:'PyCharm',idea:'JetBrains',copy:'Copy Only'};
 const I={
-en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Core Files',supTests:'Supporting & Tests',coreUnit:'core',supUnit:'supporting',huUnit:'heads up',skim:'Skim',skimUnit:'skim',rawTip:'Total incl. skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',open:'Open in editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split',collapseDiff:'Collapse diff',singleSideTip:'Single-sided diff — added or deleted files always use Unified'},
-fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌های اصلی',supTests:'فایل‌های پشتیبان و تست‌ها',coreUnit:'اصلی',supUnit:'پشتیبان',huUnit:'نکته حساس',skim:'بررسی گذرا',skimUnit:'گذرا',rawTip:'مجموع با فایل‌های گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',open:'باز کردن در ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم',collapseDiff:'بستن تغییرات',singleSideTip:'تغییرات یک‌طرفه — فایل‌های اضافه‌شده یا حذف‌شده همیشه یکپارچه نمایش داده می‌شوند'}
+en:{branch:'Branch',split:'Split recommendation',overview:'Overview',affects:'Affects',headsUp:'Heads up',check:'Check',filesSec:'Core Files',supTests:'Supporting & Tests',coreUnit:'core',supUnit:'supporting',huUnit:'heads up',skim:'Skim',skimUnit:'skim',rawTip:'Total incl. skim',test:'What to test',crossCutting:'Cross-cutting',theme:'Theme',sys:'System',light:'Light',dark:'Dark',editor:'Editor',copy:'Copy path',copied:'Copied!',added:'Added',deleted:'Deleted',invalid:'Invalid walkthrough data',files:'files',file:'file',shaHint:'Pinned commit SHA — if HEAD moved, line numbers may be stale',diff:'Inline Diff',fullDiff:'Show full file diff',scopedDiff:'Show slice range',showFileDiff:'Show file diff',noRangeDiff:'No changed lines in this range',tooLarge:'Too large for inline preview — open in IDE',binDiff:'Binary file — open in IDE',noDiff:'Diff unavailable — open in IDE',noChanges:'No changed lines',renamedFrom:'Renamed from',openIde:'Open in IDE',diffView:'Diff layout',unified:'Unified',splitView:'Split',collapseDiff:'Collapse diff',singleSideTip:'Single-sided diff — added or deleted files always use Unified'},
+fa:{branch:'برنچ',split:'پیشنهاد تفکیک برنچ',overview:'خلاصه تغییرات',affects:'بخش‌های تحت‌تأثیر',headsUp:'نکات حساس و ریسک‌ها',check:'بررسی کنید',filesSec:'فایل‌های اصلی',supTests:'فایل‌های پشتیبان و تست‌ها',coreUnit:'اصلی',supUnit:'پشتیبان',huUnit:'نکته حساس',skim:'بررسی گذرا',skimUnit:'گذرا',rawTip:'مجموع با فایل‌های گذرا',test:'مواردی که باید تست شوند',crossCutting:'نکات مشترک بین بخش‌ها',theme:'پوسته',sys:'خودکار',light:'روشن',dark:'تیره',editor:'ویرایشگر',copy:'کپی مسیر',copied:'کپی شد!',added:'اضافه‌شده',deleted:'حذف‌شده',invalid:'داده‌های راهنما نامعتبر است',files:'فایل',file:'فایل',shaHint:'شناسهٔ کامیت پین‌شده — اگر HEAD جلو رفته باشد، شماره خط‌ها ممکن است قدیمی باشند',diff:'نمایش تغییرات',fullDiff:'نمایش کل تغییرات فایل',scopedDiff:'نمایش محدودهٔ فعلی',showFileDiff:'نمایش تغییرات فایل',noRangeDiff:'تغییری در این محدوده نیست',tooLarge:'حجم تغییرات برای نمایش اینجا زیاد است — در IDE باز کنید',binDiff:'فایل باینری — در IDE باز کنید',noDiff:'تغییرات در دسترس نیست — در IDE باز کنید',noChanges:'بدون تغییر محتوا',renamedFrom:'تغییر نام از',openIde:'باز کردن در IDE',diffView:'حالت نمایش',unified:'یکپارچه',splitView:'کنار هم',collapseDiff:'بستن تغییرات',singleSideTip:'تغییرات یک‌طرفه — فایل‌های اضافه‌شده یا حذف‌شده همیشه یکپارچه نمایش داده می‌شوند'}
 };
 
-const P={open:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',sys:'M4 5h16v10H4zM9 19h6M12 15v4',sun:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 13A8 8 0 0 1 11 4a8 8 0 1 0 9 9z',copy:'M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2zM4 8H2v12a2 2 0 0 0 2 2h12v-2H4V8z',chev:'M6 9l6 6 6-6',diff:'M16 18l6-6-6-6M8 6l-6 6 6 6'};
+const P={open:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',sys:'M4 5h16v10H4zM9 19h6M12 15v4',sun:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',moon:'M20 13A8 8 0 0 1 11 4a8 8 0 1 0 9 9z',copy:'M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2zM4 8H2v12a2 2 0 0 0 2 2h12v-2H4V8z',chev:'M6 9l6 6 6-6'};
 const h=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(v==null||v===false)continue;if(x==='class')e.className=v;else if(x==='text')e.textContent=v;else if(x.startsWith('on'))e[x]=v;else e.setAttribute(x,v===true?'':v)}for(const c of k.flat(9))if(c!=null&&c!==false)e.append(c);return e};
 const icon=(n,c)=>{const s=document.createElementNS(NS,'svg');[['viewBox','0 0 24 24'],['width',14],['height',14],['fill','none'],['stroke','currentColor'],['stroke-width',2],['stroke-linecap','round'],['stroke-linejoin','round'],['aria-hidden','true'],['class',c||'']].forEach(([k,v])=>s.setAttribute(k,v));const p=document.createElementNS(NS,'path');p.setAttribute('d',P[n]||P.open);s.append(p);return s};
 
@@ -202,7 +203,9 @@ const shortLoc=r=>{const rg=r.endLine&&r.endLine!==r.startLine?'-'+r.endLine:'',
 
 function edUrl(r,ed){const o=D.repo||{};if(!o.root||r.status==='deleted'||ed==='copy')return null;let b=o.root.replace(/\\/g,'/').replace(/\/+$/,'');if(!b.startsWith('/')&&!/^[A-Za-z]:/.test(b))b='/'+b;const enc=s=>s.split('/').map(p=>/^[A-Za-z]:$/.test(p)?p:encodeURIComponent(p)).join('/'),full=(b.startsWith('/')?'':'/')+enc(b)+'/'+enc(r.path);if(ed==='idea'||ed==='android-studio'||ed==='studio')return'idea://open?file='+encodeURIComponent(b+'/'+r.path)+'&line='+r.startLine;if(ed==='goland'||ed==='webstorm'||ed==='pycharm')return ed+'://open?file='+encodeURIComponent(b+'/'+r.path)+'&line='+r.startLine;if(ed==='zed')return'zed://file'+full+':'+r.startLine;return(o.remote?ed+'://vscode-remote/'+o.remote:ed+'://file')+full+':'+r.startLine}
 function cpText(t,btn){const ok=()=>{btn.classList.add('done');btn.title=S.copied||'Copied!';setTimeout(()=>{btn.classList.remove('done');btn.title=S.copy+': '+t},1500)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>{});else{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}
-function refPill(r,tog){const t=loc(r),d=shortLoc(r),u=edUrl(r,curEd),dot=r.status==='added'?h('span',{class:'std add',title:S.added}):r.status==='deleted'?h('span',{class:'std del',title:S.deleted}):null,link=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d),cp=h('button',{class:'cp-btn',type:'button',title:S.copy+': '+t,'aria-label':S.copy+': '+t,onclick:e=>{e.stopPropagation();cpText(t,cp)}},icon('copy'));return h('div',{class:'ref-pill','data-path':r.path,'data-start':r.startLine,'data-end':r.endLine||'','data-status':r.status||null},dot,link,cp,tog,r.status==='deleted'?h('span',{class:'mut',text:S.deleted}):null)}
+const edBtn=(r,lbl)=>{const u=edUrl(r,curEd),t=lbl||loc(r),a=h('a',{class:'ed-btn',href:u||null,'data-path':r.path,'data-start':r.startLine,'data-status':r.status||null,title:S.openIde+': '+t,'aria-label':S.openIde+': '+t},icon('open'));a.hidden=!u;return a};
+const cpBtn=t=>{const b=h('button',{class:'cp-btn',type:'button',title:S.copy+': '+t,'aria-label':S.copy+': '+t,onclick:e=>{e.stopPropagation();cpText(t,b)}},icon('copy'));return b};
+function refPill(r,id,fn){const t=loc(r),dot=r.status==='added'?h('span',{class:'std add',title:S.added}):r.status==='deleted'?h('span',{class:'std del',title:S.deleted}):null,trig=h('button',{class:'rf-trig',type:'button','aria-expanded':'false','aria-controls':id,title:S.diff+': '+t,'aria-label':S.diff+': '+t,onclick:fn},dot,h('span',{class:'rl',text:shortLoc(r)})),pill=h('div',{class:'ref-pill','data-path':r.path},trig,edBtn(r),cpBtn(t),r.status==='deleted'?h('span',{class:'mut',text:S.deleted}):null);return{pill,trig}}
 
 const EXT_LANG={};'c:js,mjs,cjs,ts,java,kt,kts,go,rs,c,h,cpp,cc,hpp,cs,swift,dart,php|x:jsx,tsx|p:py,rb,sh,bash,zsh,yml,yaml,toml|m:html,htm,xml,svg,vue|s:css,scss,less|j:json|q:sql'.split('|').forEach(g=>{const[v,k]=g.split(':');k.split(',').forEach(e=>EXT_LANG[e]=v)});
 const KW_SET=new Set('as,async,await,break,case,catch,class,const,continue,def,default,defer,delete,do,elif,else,enum,except,export,extends,finally,fn,for,from,func,function,go,if,impl,import,in,interface,is,lambda,let,match,mut,new,not,or,and,package,pass,private,pub,public,raise,return,select,static,struct,switch,throw,throws,trait,try,type,typeof,use,var,void,while,with,yield,true,false,null,None,True,False,nil,undefined,self,this,super'.split(','));
@@ -337,13 +340,11 @@ else{const os=String(o++),ns=String(n++);(isSp?oR:uR).push(mk('mod del',os,'','~
 });
 mount(body,bar,isSp?h('div',{class:'df-spl',dir:'ltr'},h('div',{class:'df-pane old'},h('div',{class:'df-tbl'},oR)),h('div',{class:'df-pane new'},h('div',{class:'df-tbl'},nR))):h('div',{class:'df-scroll',dir:'ltr'},h('div',{class:'df-tbl'},uR)));
 }
-const dfBtn=(id,t,fn)=>h('button',{class:'df-tog',type:'button','aria-expanded':'false','aria-controls':id,title:t,'aria-label':t,onclick:fn},icon('diff'));
 function diffCtl(r,id){
 let open=false,built=false;
 const body=h('div',{class:'df-body',id});body.hidden=true;
-const close=(fromBar)=>{const rs=fromBar?keepVis(pill.parentNode):null;open=false;btn.setAttribute('aria-expanded','false');pill.classList.remove('open');body.hidden=true;if(rs)rs();if(fromBar&&btn.focus)btn.focus({preventScroll:true})};
-const btn=dfBtn(id,S.diff+': '+loc(r),()=>{open=!open;btn.setAttribute('aria-expanded',String(open));pill.classList.toggle('open',open);body.hidden=!open;if(open){syncAllH();if(!built){built=true;renderDiff(body,r,false,close)}}});
-const pill=refPill(r,btn);
+const close=(fromBar)=>{const rs=fromBar?keepVis(pill.parentNode):null;open=false;trig.setAttribute('aria-expanded','false');pill.classList.remove('open');body.hidden=true;if(rs)rs();if(fromBar&&trig.focus)trig.focus({preventScroll:true})};
+const{pill,trig}=refPill(r,id,()=>{open=!open;trig.setAttribute('aria-expanded',String(open));pill.classList.toggle('open',open);body.hidden=!open;if(open){syncAllH();if(!built){built=true;renderDiff(body,r,false,close)}}});
 return{pill,body};
 }
 
@@ -354,17 +355,16 @@ const subs=[],btns=[],pills=[];
 const panel=h('div',{class:'df-body',id});panel.hidden=true;
 const close=(fromBar)=>{const rs=fromBar?keepVis(row):null,prev=btns[active];active=-1;panel.hidden=true;btns.forEach(x=>x.setAttribute('aria-expanded','false'));pills.forEach(p=>p.classList.remove('open'));if(rs)rs();if(fromBar&&prev&&prev.focus)prev.focus({preventScroll:true})};
 const row=h('div',{class:'ref-row'},refs.map((r,idx)=>{
-const b=dfBtn(id,S.diff+': '+loc(r),()=>{
+const{pill,trig}=refPill(r,id,()=>{
 if(active===idx){close(false);return}
 btns.forEach(x=>x.setAttribute('aria-expanded','false'));
 pills.forEach(p=>p.classList.remove('open'));
-active=idx;b.setAttribute('aria-expanded','true');pill.classList.add('open');syncAllH();
+active=idx;trig.setAttribute('aria-expanded','true');pill.classList.add('open');syncAllH();
 if(!subs[idx]){subs[idx]=h('div');renderDiff(subs[idx],r,false,close)}
 else updIde(subs[idx]);
 mount(panel,subs[idx]);panel.hidden=false;
 });
-const pill=refPill(r,b);
-btns.push(b);pills.push(pill);
+btns.push(trig);pills.push(pill);
 return pill;
 }));
 return[row,panel];
@@ -393,7 +393,7 @@ tog.onclick=()=>{const nx=!bd.hidden;bd.hidden=nx;tog.setAttribute('aria-expande
 return card}
 function ovBlk(ov){
 const u=L.toLowerCase().startsWith('fa')?S.files:(ov.skim&&ov.skim.length===1?S.file:S.files);
-return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+u+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}))))):null]})}
+return secCard({cls:'ov',id:'overview',bId:'ov-body',tit:rich(ov.title),storeKey:'rw-collapsed:'+D.meta.headSha,itemKey:'overview',defOpen:true,body:[ov.summary&&ov.summary.length?ov.summary.map(p=>P1(p)):null,h('p',null,h('strong',{text:S.affects+': '}),rich(ov.affects)),ov.split?h('div',{class:'sec-blk'},co(S.split,ov.split.recommendation,'warn'),ov.split.boundaries&&ov.split.boundaries.length?h('ul',{class:'pl'},ov.split.boundaries.map(b=>h('li',null,rich(b)))):null):null,ov.skim&&ov.skim.length?h('details',{class:'skim'},h('summary',{text:S.skim+' ('+f(ov.skim.length)+' '+u+')'}),h('ul',null,ov.skim.map(p=>h('li',null,h('code',{dir:'ltr',text:p}),edBtn({path:p,startLine:1},p),cpBtn(p))))):null]})}
 function slBlk(sl,idx){
 const fK='rw-files:'+D.meta.headSha,core=[],sup=[];
 sl.files.forEach((it,i)=>{if((it.tier||'core')==='core')core.push([it,i]);else sup.push([it,i])});
@@ -415,16 +415,8 @@ function themeCtl(){let cur=null;try{cur=localStorage.getItem('rw-theme')}catch(
 const g=h('div',{class:'seg',role:'group','aria-label':S.theme});
 [['system',S.sys,'sys'],['light',S.light,'sun'],['dark',S.dark,'moon']].forEach(([v,l,ic])=>{const on=v==='system'?cur!=='light'&&cur!=='dark':cur===v,b=h('button',{type:'button','aria-pressed':String(on),'aria-label':l,title:l},icon(ic));b.onclick=()=>{try{v==='system'?localStorage.removeItem('rw-theme'):localStorage.setItem('rw-theme',v)}catch(e){}v==='system'?delete root.dataset.theme:root.dataset.theme=v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};g.append(b)});return g}
 function editorCtl(){const s=h('select',{class:'ed-sel','aria-label':S.editor}),opts=EDITORS.includes(curEd)?EDITORS:[curEd,...EDITORS];opts.forEach(e=>{const o=h('option',{value:e,text:ED_LABELS[e]||e});if(e===curEd)o.selected=true;s.append(o)});s.value=curEd;s.onchange=()=>{curEd=s.value;try{localStorage.setItem('rw-editor',curEd)}catch(e){}updLinks()};return s}
-const updIde=sc=>sc.querySelectorAll('.df-ide').forEach(a=>{const u=edUrl({path:a.getAttribute('data-path'),startLine:+a.getAttribute('data-start'),status:a.getAttribute('data-status')||undefined},curEd);a.hidden=!u;if(u)a.setAttribute('href',u);else a.removeAttribute('href')});
-function updLinks(){
-document.querySelectorAll('.ref-pill').forEach(p=>{
-const r={path:p.getAttribute('data-path'),startLine:+p.getAttribute('data-start'),endLine:p.getAttribute('data-end')?+p.getAttribute('data-end'):undefined,status:p.getAttribute('data-status')||undefined};
-const u=edUrl(r,curEd),oA=p.querySelector('a.rl'),oS=p.querySelector('span.rl'),d=shortLoc(r),t=loc(r);
-const nw=u?h('a',{class:'rl',href:u,title:S.open+': '+t,'aria-label':S.open+': '+t},d,icon('open')):h('span',{class:'rl',title:t},d);
-if(oA)oA.replaceWith(nw);else if(oS)oS.replaceWith(nw);
-});
-updIde(document);
-}
+const updIde=sc=>['.ed-btn','.df-ide'].forEach(q=>sc.querySelectorAll(q).forEach(a=>{const u=edUrl({path:a.getAttribute('data-path'),startLine:+a.getAttribute('data-start'),status:a.getAttribute('data-status')||undefined},curEd);a.hidden=!u;if(u)a.setAttribute('href',u);else a.removeAttribute('href')}));
+const updLinks=()=>updIde(document);
 
 const mount=(el,...ch)=>{if(el.replaceChildren)el.replaceChildren(...ch);else{while(el.firstChild)el.removeChild(el.firstChild);ch.flat(9).forEach(c=>{if(c!=null&&c!==false)el.append(typeof c==='string'?document.createTextNode(c):c)})}};
 const fail=m=>{root.classList.remove('dv-split');setLang(D&&D.lang);mount(app,h('main',null,h('section',{class:'card'},h('div',{class:'sl-body'},h('h2',{text:S.invalid}),h('p',null,h('code',{dir:'ltr',text:String(m)}))))))};

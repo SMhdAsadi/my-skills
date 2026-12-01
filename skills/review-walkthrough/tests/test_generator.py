@@ -932,6 +932,10 @@ class TestWalkthroughGenerator(unittest.TestCase):
             payload = self._extract_html_payload(result.html)
             self.assertEqual(payload["meta"]["stats"], {"files": 2, "added": 2, "removed": 1})
             self.assertEqual(payload["meta"]["rawStats"], {"files": 4, "added": 6, "removed": 2})
+            self.assertIn("src/app.ts", payload["diffs"])
+            self.assertNotIn("package-lock.json", payload["diffs"])
+            self.assertNotIn("src/new_skim.ts", payload["diffs"])
+            self.assertNotIn("src/old_skim.ts", payload["diffs"])
 
             # Empty skim -> stats == rawTotals and rawStats omitted (or equal)
             spec_no_skim = copy.deepcopy(spec)

@@ -845,19 +845,20 @@ const checkDeletedPill = (expectedSchemePrefix) => {{
   const addPill = pills.find(p => p.getAttribute('data-path') === 'src/auth/fresh.ts');
   const delPill = pills.find(p => p.getAttribute('data-path') === 'src/auth/legacy.ts');
   if (!modPill || !addPill || !delPill) throw new Error('Missing expected ref pills');
-  const modA = modPill.querySelector('a.rl');
-  const addA = addPill.querySelector('a.rl');
-  if (!modA || !modA.getAttribute('href').startsWith(expectedSchemePrefix)) {{
-    throw new Error('Expected modified pill href starting with ' + expectedSchemePrefix + ', got ' + (modA && modA.getAttribute('href')));
+  const modA = modPill.querySelector('a.ed-btn');
+  const addA = addPill.querySelector('a.ed-btn');
+  const delA = delPill.querySelector('a.ed-btn');
+  if (!modA || modA.hidden || !String(modA.getAttribute('href') || '').startsWith(expectedSchemePrefix)) {{
+    throw new Error('Expected modified pill .ed-btn href starting with ' + expectedSchemePrefix + ', got ' + (modA && modA.getAttribute('href')));
   }}
-  if (!addA || !addA.getAttribute('href').startsWith(expectedSchemePrefix)) {{
-    throw new Error('Expected added pill href starting with ' + expectedSchemePrefix + ', got ' + (addA && addA.getAttribute('href')));
+  if (!addA || addA.hidden || !String(addA.getAttribute('href') || '').startsWith(expectedSchemePrefix)) {{
+    throw new Error('Expected added pill .ed-btn href starting with ' + expectedSchemePrefix + ', got ' + (addA && addA.getAttribute('href')));
   }}
-  if (delPill.querySelector('a.rl')) {{
-    throw new Error('Deleted file pill must NEVER become <a class="rl">');
+  if (!delA || !delA.hidden || delA.getAttribute('href') !== null) {{
+    throw new Error('Deleted file pill .ed-btn must be hidden without href');
   }}
-  if (!delPill.querySelector('span.rl')) {{
-    throw new Error('Deleted file pill must remain <span class="rl">');
+  if (!delPill.querySelector('button.rf-trig') || !delPill.querySelector('button.cp-btn')) {{
+    throw new Error('Deleted file pill must retain .rf-trig and .cp-btn');
   }}
 }};
 checkDeletedPill('vscode://file');
@@ -875,7 +876,7 @@ const assertActiveEditor = (ctx, expectedVal, expectedLabel, expectedPrefix) => 
   if (!opt || !opt.selected || opt.textContent !== expectedLabel || sel.value !== expectedVal) {{
     throw new Error(ctx + ' failed select option/state check: ' + JSON.stringify({{ opt, selVal: sel.value }}));
   }}
-  const href = appEl.querySelector('.ref-pill').querySelector('a.rl').getAttribute('href');
+  const href = appEl.querySelector('.ref-pill').querySelector('a.ed-btn').getAttribute('href');
   if (!href.startsWith(expectedPrefix)) {{
     throw new Error(ctx + ' expected href prefix ' + expectedPrefix + ', got ' + href);
   }}
@@ -935,7 +936,8 @@ console.log('NODE_TEMPLATE_OK');
         self.assertRegex(css, r"\.df-tbl\{[^}]*white-space\s*:\s*pre")
         print_blocks = re.findall(r"@media print\{(.*)\}", css)
         pb = "\n".join(print_blocks)
-        self.assertIn(".df-tog", pb)
+        self.assertIn(".ed-btn", pb)
+        self.assertIn(".cp-btn", pb)
         self.assertIn(".df-btn", pb)
         self.assertIn(".df-body[hidden]{display:none!important}", pb)
 
@@ -1068,9 +1070,9 @@ const s1Files = slices[0].querySelectorAll('ul.chk')[0].querySelectorAll('li');
 if (s1Files.length !== 5) throw new Error('Expected 5 file items in slice 1');
 
 // 1. Collapsed by default & lazy DOM rendering
-const f0Tog = s1Files[0].querySelector('.df-tog');
+const f0Tog = s1Files[0].querySelector('.rf-trig');
 const f0Body = s1Files[0].querySelector('.df-body');
-if (!f0Tog || !f0Body) throw new Error('Slice file item missing .df-tog or .df-body');
+if (!f0Tog || !f0Body) throw new Error('Slice file item missing .rf-trig or .df-body');
 if (f0Tog.getAttribute('aria-expanded') !== 'false' || f0Body.hidden !== true) {{
   throw new Error('Inline Diff must start collapsed');
 }}
@@ -1103,7 +1105,7 @@ if (!f0TextFull.includes("emit('evict');")) {{
 
 // 3. Slice 2 same-file item scopes to [90, 120] and shows only hunk 96
 const s2File0 = slices[1].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
-s2File0.querySelector('.df-tog').onclick();
+s2File0.querySelector('.rf-trig').onclick();
 const s2Text = textDump(s2File0.querySelector('.df-body'));
 if (!s2Text.includes("emit('evict');") || s2Text.includes('if (busy && !force) return;')) {{
   throw new Error('Slice 2 file did not scope to [90, 120]: ' + s2Text);
@@ -1111,7 +1113,7 @@ if (!s2Text.includes("emit('evict');") || s2Text.includes('if (busy && !force) r
 
 // 4. Context-only range shows No changed lines in this range + Show file diff
 const ctxItem = s1Files[1];
-ctxItem.querySelector('.df-tog').onclick();
+ctxItem.querySelector('.rf-trig').onclick();
 const ctxBody = ctxItem.querySelector('.df-body');
 if (!textDump(ctxBody).includes('No changed lines in this range')) {{
   throw new Error('Expected empty-range notice');
@@ -1127,7 +1129,7 @@ if (!textDump(ctxBody).includes('const x = 2;')) {{
 
 // 5. Deleted file scopes against old lines and renders '-' lines
 const delItem = s1Files[2];
-delItem.querySelector('.df-tog').onclick();
+delItem.querySelector('.rf-trig').onclick();
 const delText = textDump(delItem.querySelector('.df-body'));
 if (!delText.includes('export const legacy = 1;')) {{
   throw new Error('Deleted file diff did not render old lines: ' + delText);
@@ -1135,7 +1137,7 @@ if (!delText.includes('export const legacy = 1;')) {{
 
 // 6. Truncated & Binary fallback notices + editor switcher updates .df-ide
 const largeItem = s1Files[3];
-largeItem.querySelector('.df-tog').onclick();
+largeItem.querySelector('.rf-trig').onclick();
 if (!textDump(largeItem.querySelector('.df-body')).includes('Too large for inline preview')) {{
   throw new Error('Expected oversized notice');
 }}
@@ -1155,7 +1157,7 @@ if (largeIde.hidden || !String(largeIde.getAttribute('href') || '').startsWith('
   throw new Error('Expected .df-ide link restored for cursor');
 }}
 const binItem = s1Files[4];
-binItem.querySelector('.df-tog').onclick();
+binItem.querySelector('.rf-trig').onclick();
 if (!textDump(binItem.querySelector('.df-body')).includes('Binary file')) {{
   throw new Error('Expected binary file notice');
 }}
@@ -1163,7 +1165,7 @@ if (!textDump(binItem.querySelector('.df-body')).includes('Binary file')) {{
 // 7. Ephemeral open state resets to collapsed on reload
 appEl.children = [];
 vm.runInNewContext(rawScript, sandbox);
-const reloadedFirstTog = appEl.querySelectorAll('.slice')[0].querySelector('.df-tog');
+const reloadedFirstTog = appEl.querySelectorAll('.slice')[0].querySelector('.rf-trig');
 const reloadedFirstBody = appEl.querySelectorAll('.slice')[0].querySelector('.df-body');
 if (reloadedFirstTog.getAttribute('aria-expanded') !== 'false' || reloadedFirstBody.hidden !== true || reloadedFirstBody.children.length !== 0) {{
   throw new Error('Inline Diff state must reset to collapsed on reload');
@@ -1176,7 +1178,7 @@ dataEl.textContent = JSON.stringify(faPayload);
 appEl.children = [];
 vm.runInNewContext(rawScript, sandbox);
 const faFile0 = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
-const faTog = faFile0.querySelector('.df-tog');
+const faTog = faFile0.querySelector('.rf-trig');
 faTog.onclick();
 const faBody = faFile0.querySelector('.df-body');
 if (faBody.querySelector('.df-scroll').getAttribute('dir') !== 'ltr') {{
@@ -1282,9 +1284,9 @@ dataEl.textContent = JSON.stringify(payload);
 const rawScript = {json.dumps(script)};
 vm.runInNewContext(rawScript, sandbox);
 
-// 1. Slice Heads Up has 2 ref pills, each with a collapsed .df-tog, and 1 shared hidden .df-body
+// 1. Slice Heads Up has 2 ref pills, each with a collapsed .rf-trig, and 1 shared hidden .df-body
 const sliceHu = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0];
-const huTogs = sliceHu.querySelector('.ref-row').querySelectorAll('.df-tog');
+const huTogs = sliceHu.querySelector('.ref-row').querySelectorAll('.rf-trig');
 if (huTogs.length !== 2) throw new Error('Expected 2 Heads Up ref diff toggles, got ' + huTogs.length);
 if (huTogs.some(b => b.getAttribute('aria-expanded') !== 'false')) {{
   throw new Error('Expected Heads Up diff toggles collapsed by default');
@@ -1335,7 +1337,7 @@ if (huTogs[1].getAttribute('aria-expanded') !== 'false' || !huBodies[0].hidden) 
 
 // 4. Cross-Cutting Heads Up ref pill also has a collapsed toggle and opens deleted diff
 const ccHu = appEl.querySelector('.cc').querySelectorAll('.hu-item')[0];
-const ccTog = ccHu.querySelector('.ref-row').querySelector('.df-tog');
+const ccTog = ccHu.querySelector('.ref-row').querySelector('.rf-trig');
 if (!ccTog || ccTog.getAttribute('aria-expanded') !== 'false') {{
   throw new Error('Expected Cross-Cutting Heads Up ref toggle collapsed by default');
 }}
@@ -1351,7 +1353,7 @@ faPayload.lang = 'fa';
 dataEl.textContent = JSON.stringify(faPayload);
 appEl.children = [];
 vm.runInNewContext(rawScript, sandbox);
-const faHuTog = appEl.querySelector('.cc').querySelector('.ref-row').querySelector('.df-tog');
+const faHuTog = appEl.querySelector('.cc').querySelector('.ref-row').querySelector('.rf-trig');
 if (!faHuTog || faHuTog.textContent !== '' || !String(faHuTog.getAttribute('aria-label') || '').includes('نمایش تغییرات')) {{
   throw new Error('Expected icon-only Heads Up diff toggle with localized Persian aria-label');
 }}
@@ -1542,7 +1544,7 @@ vm.runInNewContext(rawScript, sandbox);
 const files = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li');
 
 // 1. TypeScript file: modified pairing + blank line NOT paired + pure +/- + syntax tokens
-files[0].querySelector('.df-tog').onclick();
+files[0].querySelector('.rf-trig').onclick();
 const tsRows = files[0].querySelector('.df-body').querySelectorAll('.df-r').filter(r => !r.className.includes('hk'));
 const sigOf = r => r.querySelector('.df-sg').textContent;
 
@@ -1572,7 +1574,7 @@ if (!tsBody.querySelector('.sy-c') || !tsBody.querySelector('.sy-k') || !tsBody.
 }}
 
 // 2. Python file: '#' comment and 'def' keyword
-files[1].querySelector('.df-tog').onclick();
+files[1].querySelector('.rf-trig').onclick();
 const pyBody = files[1].querySelector('.df-body');
 if (!pyBody.querySelector('.sy-c') || !pyBody.querySelector('.sy-c').textContent.includes('# python comment')) {{
   throw new Error('Expected Python # comment highlighted as .sy-c');
@@ -1582,7 +1584,7 @@ if (!pyBody.querySelector('.sy-k') || pyBody.querySelector('.sy-k').textContent 
 }}
 
 // 3. HTML file: markup tag .sy-g (including closing tag despite Don't apostrophe) and safe textContent
-files[2].querySelector('.df-tog').onclick();
+files[2].querySelector('.rf-trig').onclick();
 const htmlBody = files[2].querySelector('.df-body');
 const htmlTags = htmlBody.querySelectorAll('.sy-g').map(el => el.textContent);
 if (!htmlTags.includes('<div') || !htmlTags.includes('</div')) {{
@@ -1594,7 +1596,7 @@ if (htmlLineText !== '<div class="x">Don\\'t &"safe"</div>') {{
 }}
 
 // 4. JSON file: paired modified line + JSON number & boolean highlight
-files[3].querySelector('.df-tog').onclick();
+files[3].querySelector('.rf-trig').onclick();
 const jsonBody = files[3].querySelector('.df-body');
 const jsonMod = jsonBody.querySelectorAll('.df-r').filter(r => r.className.includes('mod'));
 if (jsonMod.length !== 2) throw new Error('Expected paired modified JSON lines');
@@ -1604,7 +1606,7 @@ if (!jsonBody.querySelector('.sy-k') || jsonBody.querySelector('.sy-k').textCont
 }}
 
 // 5. CSS file: block comment .sy-c, #facade selector NOT .sy-n, #ff00aa IS .sy-n
-files[4].querySelector('.df-tog').onclick();
+files[4].querySelector('.rf-trig').onclick();
 const cssBody = files[4].querySelector('.df-body');
 if (!cssBody.querySelector('.sy-c') || !cssBody.querySelector('.sy-c').textContent.includes('/* block */')) {{
   throw new Error('Expected CSS block comment highlighted as .sy-c');
@@ -1615,7 +1617,7 @@ if (cssNums.includes('#facade') || !cssNums.includes('#ff00aa')) {{
 }}
 
 // 6. TSX file: JSX <span / </span tags .sy-g, template literal .sy-s, function call .sy-f
-files[5].querySelector('.df-tog').onclick();
+files[5].querySelector('.rf-trig').onclick();
 const tsxBody = files[5].querySelector('.df-body');
 const tsxTags = tsxBody.querySelectorAll('.sy-g').map(el => el.textContent);
 if (!tsxTags.includes('<span') || !tsxTags.includes('</span')) {{
@@ -1717,8 +1719,8 @@ if (hdrDvBtns[0].getAttribute('aria-pressed') !== 'true' || hdrDvBtns[1].getAttr
 
 // Open slice file diff and Heads Up ref diff in unified mode
 const fileLi = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
-fileLi.querySelector('.df-tog').onclick();
-const huTog = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.df-tog');
+fileLi.querySelector('.rf-trig').onclick();
+const huTog = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.rf-trig');
 huTog.onclick();
 
 const fileBody = fileLi.querySelector('.df-body');
@@ -1776,7 +1778,7 @@ if (!sandbox2.document.documentElement.classList.contains('dv-split')) {{
   throw new Error('Expected html.dv-split restored from localStorage on reload');
 }}
 const fileLi2 = appEl2.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
-fileLi2.querySelector('.df-tog').onclick();
+fileLi2.querySelector('.rf-trig').onclick();
 if (!fileLi2.querySelector('.df-body').querySelector('.df-spl')) {{
   throw new Error('Expected newly opened diff after reload to render in persisted Split mode');
 }}
@@ -1876,7 +1878,7 @@ if (slCard.style['--sl-h'] !== '84px') {{
 
 // 2. Open slice file diff -> .df-bar has .df-col collapse button + .actions
 const fileLi = slCard.querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
-const fileTog = fileLi.querySelector('.df-tog');
+const fileTog = fileLi.querySelector('.rf-trig');
 const fileBody = fileLi.querySelector('.df-body');
 const anchorRow = fileLi.querySelector('.role-row');
 fileTog.onclick();
@@ -1925,7 +1927,7 @@ if (_scrollCalls.length !== 1 || _scrollCalls[0] !== 608) {{
 // 5. Heads Up ref diff collapses via .df-col and restores scroll when .ref-row scrolled above .sl-h
 const huItem = slCard.querySelectorAll('.hu-item')[0];
 const huRefRow = huItem.querySelector('.ref-row');
-const huTog = huRefRow.querySelector('.df-tog');
+const huTog = huRefRow.querySelector('.rf-trig');
 const huBody = huItem.querySelector('.df-body');
 huTog.onclick();
 const huColBtn = huBody.querySelector('.df-bar').querySelector('button.df-col');
@@ -2011,71 +2013,83 @@ const payload = {json.dumps(payload)};
 dataEl.textContent = JSON.stringify(payload);
 vm.runInNewContext({json.dumps(script)}, sandbox);
 
-// 1. Slice file .ref-pill contains icon-only .df-tog right beside .cp-btn
+// 1. Slice file .ref-pill has primary .rf-trig button + secondary .ed-btn and .cp-btn
 const fileLi = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[0];
 const filePill = fileLi.querySelector('.ref-pill');
-const fileTog = filePill && filePill.querySelector('.df-tog');
-const fileCp = filePill && filePill.querySelector('.cp-btn');
+const fileTrig = filePill && filePill.querySelector('button.rf-trig');
+const fileEd = filePill && filePill.querySelector('a.ed-btn');
+const fileCp = filePill && filePill.querySelector('button.cp-btn');
 const fileBody = fileLi.querySelector('.df-body');
-if (!filePill || !fileTog || !fileCp) {{
-  throw new Error('Expected .df-tog and .cp-btn embedded inside slice file .ref-pill');
+if (!filePill || !fileTrig || !fileEd || !fileCp) {{
+  throw new Error('Expected .rf-trig, .ed-btn, and .cp-btn inside slice file .ref-pill');
 }}
-const cpIdx = filePill.children.indexOf(fileCp), togIdx = filePill.children.indexOf(fileTog);
-if (cpIdx < 0 || togIdx !== cpIdx + 1) {{
-  throw new Error('Expected .df-tog right beside .cp-btn inside .ref-pill');
+if (filePill.querySelector('.df-tog') || filePill.querySelector('a.rl')) {{
+  throw new Error('Did not expect legacy .df-tog or a.rl inside flipped .ref-pill');
 }}
-if (fileTog.textContent !== '' || fileTog.querySelectorAll('svg').length !== 1) {{
-  throw new Error('Expected icon-only .df-tog with single SVG inside .ref-pill');
+const trigIdx = filePill.children.indexOf(fileTrig), edIdx = filePill.children.indexOf(fileEd), cpIdx = filePill.children.indexOf(fileCp);
+if (trigIdx !== 0 || edIdx <= trigIdx || cpIdx !== edIdx + 1) {{
+  throw new Error('Expected .rf-trig followed by .ed-btn and .cp-btn inside .ref-pill');
 }}
-if (!String(fileTog.getAttribute('aria-label') || '').startsWith('Inline Diff: src/auth/token.ts') || fileTog.getAttribute('title') !== fileTog.getAttribute('aria-label')) {{
-  throw new Error('Expected localized title and aria-label on icon-only .df-tog, got ' + fileTog.getAttribute('aria-label'));
+if (!textDump(fileTrig).includes('token.ts:1-80')) {{
+  throw new Error('Expected filename and line range inside .rf-trig, got ' + textDump(fileTrig));
 }}
-if (fileTog.getAttribute('aria-controls') !== fileBody.getAttribute('id')) {{
-  throw new Error('Expected .df-tog aria-controls to match .df-body id');
+if (!String(fileTrig.getAttribute('aria-label') || '').startsWith('Inline Diff: src/auth/token.ts') || fileTrig.getAttribute('title') !== fileTrig.getAttribute('aria-label')) {{
+  throw new Error('Expected localized title and aria-label on .rf-trig, got ' + fileTrig.getAttribute('aria-label'));
+}}
+if (fileTrig.getAttribute('aria-controls') !== fileBody.getAttribute('id')) {{
+  throw new Error('Expected .rf-trig aria-controls to match .df-body id');
+}}
+if (fileEd.hidden || !String(fileEd.getAttribute('href') || '').startsWith('vscode://file')) {{
+  throw new Error('Expected visible .ed-btn with vscode:// href, got ' + (fileEd && fileEd.getAttribute('href')));
 }}
 if (filePill.className.includes('open')) {{
   throw new Error('Expected .ref-pill not highlighted when diff is closed');
 }}
 
-// 2. Opening file diff highlights .ref-pill; switching editor preserves .df-tog, highlight, and click behavior; .df-col clears highlight
-fileTog.onclick();
-if (!filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'true') {{
-  throw new Error('Expected .ref-pill.open highlight when diff is expanded');
+// 2. Opening file diff via .rf-trig highlights .ref-pill; switching editor updates .ed-btn & hides in Copy Only; .df-col clears highlight
+fileTrig.onclick();
+if (!filePill.className.includes('open') || fileTrig.getAttribute('aria-expanded') !== 'true' || fileBody.hidden) {{
+  throw new Error('Expected .ref-pill.open highlight and expanded diff when .rf-trig clicked');
 }}
 const edSel = appEl.querySelector('.ed-sel');
 edSel.value = 'cursor';
 edSel.onchange();
-if (!filePill.querySelector('.df-tog') || !filePill.querySelector('.cp-btn') || !filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'true') {{
-  throw new Error('Expected updLinks() to preserve .df-tog, .cp-btn, aria-expanded, and .open highlight');
+if (!filePill.querySelector('button.rf-trig') || !filePill.querySelector('button.cp-btn') || !filePill.className.includes('open') || fileTrig.getAttribute('aria-expanded') !== 'true') {{
+  throw new Error('Expected updLinks() to preserve .rf-trig, .cp-btn, aria-expanded, and .open highlight');
 }}
-if (!String(filePill.querySelector('a.rl').getAttribute('href') || '').startsWith('cursor://')) {{
-  throw new Error('Expected updLinks() to update editor link inside .ref-pill');
+if (fileEd.hidden || !String(fileEd.getAttribute('href') || '').startsWith('cursor://file')) {{
+  throw new Error('Expected updLinks() to update .ed-btn href to cursor://');
 }}
-fileTog.onclick();
-if (filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'false' || !fileBody.hidden) {{
-  throw new Error('Expected .df-tog click after updLinks() to collapse diff and clear highlight');
+edSel.value = 'copy';
+edSel.onchange();
+if (!fileEd.hidden || fileEd.getAttribute('href') !== null) {{
+  throw new Error('Expected .ed-btn hidden and href cleared in Copy Only mode');
 }}
-fileTog.onclick();
-if (!filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'true') {{
-  throw new Error('Expected .df-tog click after updLinks() to re-open diff');
+fileTrig.onclick();
+if (filePill.className.includes('open') || fileTrig.getAttribute('aria-expanded') !== 'false' || !fileBody.hidden) {{
+  throw new Error('Expected .rf-trig click in Copy Only mode to collapse diff and clear highlight');
+}}
+fileTrig.onclick();
+if (!filePill.className.includes('open') || fileTrig.getAttribute('aria-expanded') !== 'true') {{
+  throw new Error('Expected .rf-trig click in Copy Only mode to re-open diff');
 }}
 fileLi.querySelector('.df-body').querySelector('.df-col').onclick();
-if (filePill.className.includes('open') || fileTog.getAttribute('aria-expanded') !== 'false') {{
+if (filePill.className.includes('open') || fileTrig.getAttribute('aria-expanded') !== 'false') {{
   throw new Error('Expected .df-col collapse to clear .ref-pill.open highlight');
 }}
 
-// 3. Heads Up multi-ref .ref-pills embed .df-tog directly and switch highlight cleanly
+// 3. Heads Up multi-ref .ref-pills use .rf-trig and switch highlight cleanly
 const huItem = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0];
 const huPills = huItem.querySelector('.ref-row').querySelectorAll('.ref-pill');
 const huBody = huItem.querySelector('.df-body');
-if (huPills.length !== 2 || huPills.some(p => !p.querySelector('.df-tog') || p.querySelector('.df-tog').textContent !== '' || !p.querySelector('.cp-btn') || p.querySelector('.df-tog').getAttribute('aria-controls') !== huBody.getAttribute('id'))) {{
-  throw new Error('Expected icon-only .df-tog with matching aria-controls inside every Heads Up .ref-pill');
+if (huPills.length !== 2 || huPills.some(p => !p.querySelector('button.rf-trig') || !p.querySelector('a.ed-btn') || !p.querySelector('button.cp-btn') || p.querySelector('button.rf-trig').getAttribute('aria-controls') !== huBody.getAttribute('id'))) {{
+  throw new Error('Expected .rf-trig, .ed-btn, and .cp-btn inside every Heads Up .ref-pill');
 }}
-huPills[0].querySelector('.df-tog').onclick();
+huPills[0].querySelector('button.rf-trig').onclick();
 if (!huPills[0].className.includes('open') || huPills[1].className.includes('open')) {{
   throw new Error('Expected ref 0 .ref-pill highlighted and ref 1 unhighlighted');
 }}
-huPills[1].querySelector('.df-tog').onclick();
+huPills[1].querySelector('button.rf-trig').onclick();
 if (huPills[0].className.includes('open') || !huPills[1].className.includes('open')) {{
   throw new Error('Expected highlight to transfer from ref 0 pill to ref 1 pill');
 }}
@@ -2084,16 +2098,16 @@ if (huPills[1].className.includes('open')) {{
   throw new Error('Expected .df-col collapse to clear Heads Up .ref-pill highlight');
 }}
 
-// 4. Cross-Cutting Heads Up .ref-pill also embeds icon-only .df-tog and highlights when open
+// 4. Cross-Cutting Heads Up .ref-pill also uses .rf-trig and highlights when open
 const ccPill = appEl.querySelector('.cc').querySelector('.ref-pill');
-const ccTog = ccPill && ccPill.querySelector('.df-tog');
-if (!ccTog || ccTog.textContent !== '') throw new Error('Expected icon-only .df-tog inside Cross-Cutting .ref-pill');
-ccTog.onclick();
+const ccTrig = ccPill && ccPill.querySelector('button.rf-trig');
+if (!ccTrig) throw new Error('Expected .rf-trig inside Cross-Cutting .ref-pill');
+ccTrig.onclick();
 if (!ccPill.className.includes('open')) throw new Error('Expected Cross-Cutting .ref-pill.open highlight');
-ccTog.onclick();
+ccTrig.onclick();
 if (ccPill.className.includes('open')) throw new Error('Expected Cross-Cutting .ref-pill highlight cleared on toggle');
 
-// 5. RTL (fa) preserves icon-only pill behavior, title/aria-label, aria-controls, and .open highlight
+// 5. RTL (fa) preserves .rf-trig, .ed-btn, .cp-btn localization, aria-controls, and .open highlight
 const faPayload = JSON.parse(JSON.stringify(payload));
 faPayload.lang = 'fa';
 dataEl.textContent = JSON.stringify(faPayload);
@@ -2102,13 +2116,17 @@ vm.runInNewContext({json.dumps(script)}, sandbox);
 if (sandbox.document.documentElement.dir !== 'rtl') throw new Error('Expected RTL dir for fa');
 const faHuPills = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.ref-row').querySelectorAll('.ref-pill');
 const faHuBody = appEl.querySelectorAll('.slice')[0].querySelectorAll('.hu-item')[0].querySelector('.df-body');
-const faT0 = faHuPills[0].querySelector('.df-tog');
-if (faT0.textContent !== '' || !String(faT0.getAttribute('aria-label') || '').includes('نمایش تغییرات') || faT0.getAttribute('title') !== faT0.getAttribute('aria-label') || faT0.getAttribute('aria-controls') !== faHuBody.getAttribute('id')) {{
-  throw new Error('Expected RTL icon-only .df-tog attributes');
+const faT0 = faHuPills[0].querySelector('button.rf-trig');
+const faEd0 = faHuPills[0].querySelector('a.ed-btn');
+if (!String(faT0.getAttribute('aria-label') || '').includes('نمایش تغییرات') || faT0.getAttribute('title') !== faT0.getAttribute('aria-label') || faT0.getAttribute('aria-controls') !== faHuBody.getAttribute('id')) {{
+  throw new Error('Expected RTL .rf-trig attributes');
+}}
+if (!faEd0 || !String(faEd0.getAttribute('aria-label') || '').includes('باز کردن در IDE')) {{
+  throw new Error('Expected RTL .ed-btn localized aria-label');
 }}
 faT0.onclick();
 if (!faHuPills[0].className.includes('open')) throw new Error('Expected RTL .ref-pill.open highlight');
-faHuPills[1].querySelector('.df-tog').onclick();
+faHuPills[1].querySelector('button.rf-trig').onclick();
 if (faHuPills[0].className.includes('open') || !faHuPills[1].className.includes('open')) {{
   throw new Error('Expected RTL .ref-pill highlight switch');
 }}
@@ -2211,7 +2229,7 @@ if (!sandbox.document.documentElement.classList.contains('dv-split')) {{
 
 const files = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li');
 // Open modified, added, and deleted files while Split is active
-files.forEach(li => li.querySelector('.df-tog').onclick());
+files.forEach(li => li.querySelector('.rf-trig').onclick());
 
 const modBody = files[0].querySelector('.df-body');
 const addBody = files[1].querySelector('.df-body');
@@ -2272,7 +2290,7 @@ dataEl.textContent = JSON.stringify(faPayload);
 appEl.children = [];
 vm.runInNewContext({json.dumps(script)}, sandbox);
 const faAddLi = appEl.querySelectorAll('.slice')[0].querySelectorAll('ul.chk')[0].querySelectorAll('li')[1];
-faAddLi.querySelector('.df-tog').onclick();
+faAddLi.querySelector('.rf-trig').onclick();
 const faBar = faAddLi.querySelector('.df-body').querySelector('.df-bar');
 const faBadge = faBar.querySelector('.df-badge');
 const faSplitBtn = faBar.querySelectorAll('.dv-btn')[1];
@@ -2427,8 +2445,8 @@ if (supDump.indexOf('Covers valid refresh') < 0 || supDump.indexOf('Covers valid
 }}
 const supItems = supDetails.querySelector('ul.sup-l').querySelectorAll('li');
 if (supItems.length !== 2) throw new Error('Expected 2 supporting/test items, got ' + supItems.length);
-const testDiffTog = supItems[1].querySelector('.df-tog');
-if (!testDiffTog) throw new Error('Expected .df-tog on test file inside Supporting & Tests');
+const testDiffTog = supItems[1].querySelector('.rf-trig');
+if (!testDiffTog) throw new Error('Expected .rf-trig on test file inside Supporting & Tests');
 testDiffTog.onclick();
 if (supItems[1].querySelector('.df-body').hidden !== false) {{
   throw new Error('Expected inline diff to open for test file inside Supporting & Tests');
@@ -2471,6 +2489,117 @@ console.log('TIERED_SLICE_OK');
             f"Node tiered slice check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
         )
         self.assertIn("TIERED_SLICE_OK", res.stdout)
+
+    def test_skim_list_ide_and_copy_actions_and_copy_only_hiding_in_node(self):
+        script = extract_main_script(self.content)
+        payload = valid_v3_payload()
+        payload["overview"]["skim"] = ["package-lock.json", "docs/README.md"]
+        payload["slices"][0]["files"].append(
+            {
+                "role": "Supporting helper",
+                "path": "src/auth/helper.ts",
+                "startLine": 5,
+                "endLine": 12,
+                "tier": "supporting",
+                "summary": "Helper.",
+            }
+        )
+        payload["crossCutting"] = {
+            "headsUp": [
+                {
+                    "title": "Shared lock",
+                    "body": "Check lock order.",
+                    "refs": [{"path": "src/auth/token.ts", "startLine": 1, "endLine": 5}],
+                }
+            ]
+        }
+
+        node_harness = f"""
+const vm = require('vm');
+{NODE_DOM_PREAMBLE}
+let copiedText = '';
+sandbox.navigator.clipboard = {{ writeText(t) {{ copiedText = t; return Promise.resolve(); }} }};
+const payload = {json.dumps(payload)};
+dataEl.textContent = JSON.stringify(payload);
+vm.runInNewContext({json.dumps(script)}, sandbox);
+
+const skim = appEl.querySelector('details.skim');
+if (!skim) throw new Error('Expected details.skim');
+if (skim.querySelector('.rf-trig') || skim.querySelector('.df-body')) {{
+  throw new Error('Skim List must never render .rf-trig or .df-body');
+}}
+const skimItems = skim.querySelectorAll('li');
+if (skimItems.length !== 2) throw new Error('Expected 2 skim items');
+const s0Code = skimItems[0].querySelector('code');
+const s0Ed = skimItems[0].querySelector('a.ed-btn');
+const s0Cp = skimItems[0].querySelector('button.cp-btn');
+if (!s0Code || s0Code.getAttribute('dir') !== 'ltr' || s0Code.textContent !== 'package-lock.json') {{
+  throw new Error('Expected dir="ltr" code path in Skim List');
+}}
+if (!s0Ed || s0Ed.hidden || s0Ed.getAttribute('href') !== 'vscode://file/Users/dev/project/package-lock.json:1') {{
+  throw new Error('Expected vscode:// Skim List .ed-btn href, got ' + (s0Ed && s0Ed.getAttribute('href')));
+}}
+if (!s0Cp || s0Cp.getAttribute('aria-label') !== 'Copy path: package-lock.json') {{
+  throw new Error('Expected Skim List .cp-btn aria-label, got ' + (s0Cp && s0Cp.getAttribute('aria-label')));
+}}
+s0Cp.onclick({{ stopPropagation() {{}} }});
+if (copiedText !== 'package-lock.json') {{
+  throw new Error('Expected Skim List .cp-btn to copy path, got ' + copiedText);
+}}
+
+// Switching editor updates Skim List, Supporting & Tests, Heads Up, and Cross-Cutting .ed-btn links
+const edSel = appEl.querySelector('.ed-sel');
+edSel.value = 'zed';
+edSel.onchange();
+const allEdBtns = appEl.querySelectorAll('a.ed-btn');
+if (allEdBtns.length < 5) throw new Error('Expected .ed-btn across Skim, Core, Supporting, Heads Up, and Cross-Cutting');
+for (const btn of allEdBtns) {{
+  if (btn.getAttribute('data-status') === 'deleted') {{
+    if (!btn.hidden || btn.getAttribute('href') !== null) throw new Error('Deleted .ed-btn must stay hidden');
+  }} else {{
+    if (btn.hidden || !String(btn.getAttribute('href') || '').startsWith('zed://file')) {{
+      throw new Error('Expected zed://file href on .ed-btn, got ' + btn.getAttribute('href'));
+    }}
+  }}
+}}
+
+// Copy Only mode hides all .ed-btn including Skim List while keeping .cp-btn and .rf-trig active
+edSel.value = 'copy';
+edSel.onchange();
+for (const btn of allEdBtns) {{
+  if (!btn.hidden || btn.getAttribute('href') !== null) {{
+    throw new Error('Expected all .ed-btn hidden in Copy Only mode');
+  }}
+}}
+s0Cp.onclick({{ stopPropagation() {{}} }});
+if (copiedText !== 'package-lock.json') throw new Error('Expected Skim .cp-btn to work in Copy Only mode');
+
+// Persian localization on Skim List
+const faPayload = JSON.parse(JSON.stringify(payload));
+faPayload.lang = 'fa';
+dataEl.textContent = JSON.stringify(faPayload);
+appEl.children = [];
+vm.runInNewContext({json.dumps(script)}, sandbox);
+const faSkimLi = appEl.querySelector('details.skim').querySelectorAll('li')[0];
+if (faSkimLi.querySelector('code').getAttribute('dir') !== 'ltr') {{
+  throw new Error('Expected dir="ltr" on Persian Skim List path');
+}}
+if (!String(faSkimLi.querySelector('a.ed-btn').getAttribute('aria-label') || '').includes('باز کردن در IDE')) {{
+  throw new Error('Expected Persian Skim List .ed-btn aria-label');
+}}
+if (!String(faSkimLi.querySelector('button.cp-btn').getAttribute('aria-label') || '').includes('کپی مسیر')) {{
+  throw new Error('Expected Persian Skim List .cp-btn aria-label');
+}}
+
+console.log('SKIM_ACTIONS_OK');
+"""
+        res = subprocess.run(["node", "-e", node_harness], capture_output=True, text=True)
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Node skim actions check failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}",
+        )
+        self.assertIn("SKIM_ACTIONS_OK", res.stdout)
 
 
 if __name__ == "__main__":

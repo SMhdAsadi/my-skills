@@ -7,6 +7,12 @@ Each release is tagged `review-walkthrough-v<version>` and published on the [Rel
 
 ---
 
+## [4.7.0] - 2026-12-06
+
+### Added
+
+- **Antigravity HTML Artifact Output (`SKILL.md`):** Added an Antigravity-only step (`4e`) instructing the agent to also publish the generated `review-walkthrough.html` as a user-facing Artifact (`write_file` with `ArtifactMetadata: { UserFacing: true, RequestFeedback: false }`) and link it in the Chat Briefing (`Section 5`) and staleness regeneration (`Section 6`), so Antigravity renders the interactive walkthrough in its Artifacts preview pane instead of opening workspace `.html` files in code mode. Other harnesses (OpenCode, Codex, Cursor) are unaffected and continue using `<storage-dir>/review-walkthrough.html` directly.
+
 ## [4.6.1] - 2026-12-01
 
 ### Changed

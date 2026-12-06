@@ -38,6 +38,7 @@ Interactive chat walkthroughs introduce problems of their own: turn-by-turn gati
 - **Progressive Tooling**: Uses graph/structural MCP tools when available; degrades gracefully to git and grep when not.
 - **Anti-Bias Q&A**: Emergent questions are investigated directly in-context under a both-hypotheses mandate, never by confirming a predetermined answer.
 - **Zero Unsolicited Output**: No automatic sign-off recaps or PR comments — logged findings in `review-concerns.json` are compiled into a ready-to-post markdown block only on explicit request.
+- **Antigravity Artifact Preview**: When used in Antigravity, also publishes `review-walkthrough.html` as a user-facing Artifact so it renders interactively in the Artifacts pane instead of opening in code mode (while keeping OpenCode and other harnesses unchanged).
 
 ---
 

@@ -5,7 +5,7 @@ license: MIT
 compatibility: "git >= 2.0"
 metadata:
   author: SMhd
-  version: "4.6.1"
+  version: "4.7.0"
   tags:
     - git
     - code-review
@@ -217,6 +217,14 @@ The script:
 4. Deterministically renders `review-walkthrough.html` (< 48 KB template, single-column scrollable layout with a non-sticky global header showing `Reviewed: X/Y` core progress and a `2px` bottom progress track, sticky collapsible section headers, default-collapsed `Vertical Slices` with a tri-state header checkbox and inset-filled `.sl-prog` pills showing `core`/`supporting`/`headsUp` counts and `--add` completion highlights, `Heads Up` before `Files`, collapsed-by-default `Supporting & Tests` drawer, collapsed-by-default `Inline Diff` previews toggled by clicking the `.ref-pill` itself with secondary `Open in IDE` and `Copy Path` icon buttons, `Open in IDE` and `Copy Path` buttons on `Skim List` rows, sticky collapsible diff headers, modified-line pairing, lightweight syntax highlighting, synced `Unified` / `Split` layout with auto-Unified for `added`/`deleted` files, multi-IDE selector, pure prose, and local Vazirmatn font support).
 5. Exits 0 and reports both file paths.
 
+#### 4e. Antigravity HTML Artifact Output (Antigravity Only)
+
+When running inside **Antigravity**, workspace `.html` files open in code mode rather than rendering. After `build-walkthrough.py` generates `review-walkthrough.html` in `<storage-dir>`:
+
+- Also write the generated `review-walkthrough.html` into `<Artifact Directory Path>/review-walkthrough.html` using Antigravity's native file-creation tool (`write_file`) with `ArtifactMetadata` (`UserFacing: true`, `RequestFeedback: false`, and a concise `Summary`). Never copy it with a shell or Python script, which skips `ArtifactMetadata` and prevents rendered preview.
+- Keep the `<storage-dir>` files (`review-walkthrough.json`, `review-concerns.json`, `review-walkthrough.md`, `review-walkthrough.html`) intact as the persistent source of truth.
+- **Other harnesses (OpenCode, Codex, Cursor, etc.):** Skip this step completely; they use `<storage-dir>/review-walkthrough.html` directly.
+
 ---
 
 ### 5. Chat Briefing
@@ -224,6 +232,7 @@ The script:
 After running the generator, reply concisely in the walkthrough language:
 
 - The absolute paths to both deliverables (`review-walkthrough.md` and `review-walkthrough.html`).
+- In **Antigravity**, also include a clickable link to the user-facing HTML Artifact (`[review-walkthrough.html](file://<Artifact Directory Path>/review-walkthrough.html)`).
 - A 1-line recap of the branch and diff size.
 - The split recommendation, if one was issued.
 - A compact list of the `Vertical Slices` (with `Heads Up` counts where present, e.g., `1. <Slice Title> (2 Heads Up)` or localized equivalent).
@@ -236,7 +245,7 @@ Then stop. Do not walk through slices in chat, do not pull `Heads Up` prose ahea
 
 The human drives pacing. The agent answers questions and otherwise stays out of the way.
 
-- **Staleness check:** if the user mentions pushing, amending, or rebasing — or a long gap has passed — re-run `git rev-parse HEAD` and compare to the pinned commit. If it changed, flag it and offer to re-diff and regenerate the walkthrough (markdown and HTML together) rather than answering against stale content. Editor links open the working tree, so after a HEAD change their line numbers may no longer match.
+- **Staleness check:** if the user mentions pushing, amending, or rebasing — or a long gap has passed — re-run `git rev-parse HEAD` and compare to the pinned commit. If it changed, flag it and offer to re-diff and regenerate the walkthrough (markdown and HTML together, plus the user-facing HTML Artifact in Antigravity) rather than answering against stale content. Editor links open the working tree, so after a HEAD change their line numbers may no longer match.
 - **Concern logging & persistent state:** silently record substantive concerns, todos, and open questions into `<storage-dir>/review-concerns.json` (see `references/review-rubric.md` Section 3b). Keep status updated (`open`, `action-needed`, `resolved`, `accepted-risk`). Never rely on reconstructing findings from chat scrollback. This persistent store feeds Section 7.
 - **Answering technical questions** (e.g., *"In the job activation slice, does `processOrder` handle concurrent duplicate requests?"*):
   - **Direct in-context answer & investigation:** Answer directly for simple clarifications, code visible in the diff, or questions already answered by the walkthrough. When deeper investigation is warranted — multi-file execution paths, concurrency/race-condition edge cases, caller blast radius across the codebase, or git-history excavations — investigate directly in-context using targeted line reads (`view_file` ranges rather than reading whole files) and progressive graph/grep tooling (see `references/review-rubric.md` Section 3a).

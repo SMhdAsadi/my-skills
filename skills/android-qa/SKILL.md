@@ -27,7 +27,7 @@ Not for iOS or web. Use the matching skill for those.
 
 ## Step 1 — Load the playbook, then probe
 
-1. Read `playbooks/_global.md` (machine-wide adb/Argent/RN knowledge).
+1. Read `playbooks/_global.md` (machine-wide adb/Argent/RN knowledge). If `playbooks/_local.md` exists, read it next: it carries this machine's overrides and is never committed.
 2. If `playbooks/<project>/` exists, read `00-build-and-launch.md` and `gotchas.md`. Add `01-auth-and-safety.md`, `02-ui-map.md`, or `flows/<feature>.md` only when the task touches them.
 3. Probe the worktree in one call:
 
@@ -62,7 +62,7 @@ It returns the project name, branch, `recommendedPackage`, installed matching pa
 Before reporting, update the playbooks under `playbooks/` when you learned something durable or found something stale. The full authoring contract is in [references/playbook-template.md](references/playbook-template.md).
 
 1. **Edit in place.** Fix or merge stale bullets instead of appending contradictions. Keep `_global.md` and each project file under ~150 lines.
-2. **Route by kind.** Device/adb/Argent/RN tips → `_global.md`. Build, prebuild, Metro, launcher → `<project>/00-build-and-launch.md`. Auth and safety → `01-auth-and-safety.md`. Screens, labels, coordinates → `02-ui-map.md` or `flows/<feature>.md`. Dated quirks → `gotchas.md`.
+2. **Route by kind.** Device/adb/Argent/RN tips → `_global.md`. Anything true only of this machine (device model, tuned launcher, AVD names) → `_local.md`. Build, prebuild, Metro, launcher → `<project>/00-build-and-launch.md`. Auth and safety → `01-auth-and-safety.md`. Screens, labels, coordinates → `02-ui-map.md` or `flows/<feature>.md`. Dated quirks → `gotchas.md`.
 3. **Persist only durable facts.** Stable test IDs, accessibility labels, confirmed transitions, build quirks, verified workarounds. Never a one-off network flake or an unverified guess.
 4. **New project.** Create `playbooks/<project>/00-build-and-launch.md` and `gotchas.md` yourself.
 5. **Do not edit `SKILL.md` or restructure `playbooks/_global.md` unless asked.** New reusable helpers go in `scripts/` and get documented in the playbook.

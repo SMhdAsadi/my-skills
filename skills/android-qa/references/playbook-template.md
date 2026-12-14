@@ -7,6 +7,7 @@ The playbook is the only part of this skill that gets better on its own. It is a
 ```
 playbooks/
 ├── _global.md                     # machine-wide: adb, Argent, RN, Expo. Ships with the skill.
+├── _local.md                      # this machine's overrides: device model, launcher, AVDs. Never committed.
 └── <project>/
     ├── 00-build-and-launch.md      # variants, prebuild, Metro, dev launcher, package names
     ├── 01-auth-and-safety.md       # login flow, secrets, rules about real accounts
@@ -16,6 +17,8 @@ playbooks/
 ```
 
 `<project>` is the repository name, lowercased, with worktrees of the same repo sharing one folder. Project folders are created at runtime and live only on the machine that tested the app — they accumulate package names, internal routes, and test IDs that do not belong in a public repository.
+
+`_local.md` is the seam between a shared skill and a specific laptop. `_global.md` ships in the repository and is the same for everyone; `_local.md` is gitignored and only exists where someone runs the tests. Put your device model, your AVD names, the absolute path of a tuned launcher, and any other fact that would be wrong on someone else's machine there. The agent reads it after `_global.md`, so a local entry quietly overrides a general one.
 
 ## File roles
 

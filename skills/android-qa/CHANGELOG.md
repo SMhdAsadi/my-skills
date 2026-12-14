@@ -9,6 +9,7 @@
 - `scripts/emu-up.sh` / `scripts/emu-down.sh`: non-interactive emulator boot and clean shutdown.
 - `scripts/logcat-snap.sh`: non-blocking logcat snapshot filtered for React Native crashes.
 - `playbooks/_global.md`: machine-wide adb, Argent, and React Native knowledge.
+- `playbooks/_local.md`: gitignored machine-specific overlay, read after `_global.md`.
 - `agents/android-qa.md`: optional OpenCode subagent wrapper for context isolation.
 
 ### Changed

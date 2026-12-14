@@ -20,7 +20,8 @@ android-qa/
 │   └── playbook-template.md        # how project playbooks are structured and maintained
 ├── agents/android-qa.md            # optional OpenCode subagent (keeps UI loops out of main context)
 ├── playbooks/
-│   └── _global.md                  # machine-wide adb / Argent / RN knowledge
+│   ├── _global.md                  # machine-wide adb / Argent / RN knowledge
+│   └── _local.md                   # optional: this machine's overrides (gitignored)
 └── scripts/
     ├── project-env.ts              # worktree + package + device + Metro probe
     ├── emu-up.sh                   # non-interactive emulator boot
@@ -38,7 +39,19 @@ Without Argent you can still run the skill — the workflow falls back to `adb s
 
 `playbooks/_global.md` ships with the skill and holds machine-wide knowledge. Project playbooks are **created locally at runtime** under `playbooks/<project>/` and are not part of this repository: they fill up with package names, internal routes, test IDs, and branch quirks that belong to the repo you tested, not here.
 
+`playbooks/_local.md` is the machine-specific seam: your device model, your AVD names, the path to a tuned launcher. It is gitignored, read after `_global.md`, and never leaves the machine.
+
 [references/playbook-template.md](references/playbook-template.md) documents the file roles, the ~150-line budget, and the dated-`gotchas` convention.
+
+## Working from a checkout
+
+If you keep this repository on disk, symlink the skill in instead of copying it. Edits and `git pull` take effect immediately, and the playbooks the agent writes stay outside git because `playbooks/.gitignore` ignores everything but `_global.md`.
+
+```bash
+ln -sfn "$PWD/skills/android-qa" ~/.config/opencode/skills/android-qa
+```
+
+Use whichever skills directory your harness reads (`~/.claude/skills`, `~/.agents/skills`, …).
 
 ## Safety
 

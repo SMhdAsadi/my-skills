@@ -232,7 +232,7 @@ When running inside **Antigravity**, workspace `.html` files open in code mode r
 After running the generator, reply concisely in the walkthrough language:
 
 - The absolute paths to both deliverables (`review-walkthrough.md` and `review-walkthrough.html`).
-- In **Antigravity**, also include a clickable link to the user-facing HTML Artifact (`[review-walkthrough.html](file://<Artifact Directory Path>/review-walkthrough.html)`).
+- In **Antigravity**, also include a clickable link to the user-facing HTML Artifact (`review-walkthrough.html` at `<Artifact Directory Path>/review-walkthrough.html`).
 - A 1-line recap of the branch and diff size.
 - The split recommendation, if one was issued.
 - A compact list of the `Vertical Slices` (with `Heads Up` counts where present, e.g., `1. <Slice Title> (2 Heads Up)` or localized equivalent).

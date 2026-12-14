@@ -1,0 +1,5 @@
+# Project playbooks are machine-local: package names, routes, test IDs.
+# Only the shared global playbook is committed.
+*
+!_global.md
+!.gitignore

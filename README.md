@@ -56,6 +56,11 @@ Persian that reads like a person wrote it, not a translation engine. It picks th
 
 > *"این متن را به فارسی روان بازنویسی کن."*
 
+### [Android QA](skills/android-qa/)
+
+"Does it work on Android?" usually costs a build, a boot, and forty blind taps. This makes it a loop you can run twice: one probe reports the device, the package, and whether Metro is up; the agent drives the real UI and reads the actual screenshot and logcat instead of trusting a diff; and every run writes what it learned into a per-project playbook. Physical device first, emulator as the fallback.
+
+> *"Check the new composer toolbar on Android — RTL, keyboard open."*
 ---
 
 ## License

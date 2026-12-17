@@ -1,96 +1,68 @@
-# Certified examples
+# Comment Examples
 
-Four comments that pass the selection test, and one that does not. Each certified example shows the verified anchor, the evidence line, the rendered copy box in both modes, and the reason it earns a slot in the budget.
-
-The inline box is what you paste into a diff thread. The summary box is for an MR-level note or a comment that spans files. They contain the same prose; only the heading and target differ.
+Four comments that earn their place in a review, plus one anti-example that should be skipped. Notice there are no Jira-style metadata banners or arbitrary word caps — each comment is sized to the complexity of the finding.
 
 ---
 
-## 1. `blocker` — performance
+## 1. Blocking bug / performance — concise with repro
 
-**Anchor:** `src/components/VSlider/VSlider.tsx:118` (verified at `abc1234`, range `118-124`)
-**Evidence:** `src/components/VSlider/VSlider.tsx:118` fires on every pan tick; ~120 calls/s at 120Hz.
+**Anchor:** `src/components/VSlider/VSlider.tsx:118` (range `118-124`, verified at `abc1234`)
 
-**Inline:**
+```markdown
+Blocking: `panGesture.onChange` dispatches `scheduleOnRN` on every pan tick, which fires up to ~120 calls/s at 120Hz and stalls the JS bridge during fast drags.
 
-````markdown
-**Throttle UI-to-JS dispatch in `panGesture.onChange`**
-
-**Type:** `blocker` · **Kind:** `bug` · **Severity:** `correctness` · **Affects users:** `yes`
-
-Calling `scheduleOnRN` on every pan tick dispatches up to 120 calls/sec at 120Hz. Throttling to 32ms keeps the thumb at native frame rate while cutting bridge traffic by about 75%.
+Throttling the JS callback to ~32ms (or keeping intermediate updates on the UI thread until `onEnd`) keeps the thumb at native frame rate while cutting bridge traffic by ~75%.
 
 **Steps to Reproduce**
-
 1. Open a post with a media slider.
 2. Drag the thumb quickly from 0 to 100.
 3. Watch the thumb lag behind the finger by roughly two frames.
 
-**Expected:** The thumb tracks the finger.
+**Expected:** The thumb tracks the finger smoothly.
 **Actual:** It stutters at high tick rates.
-````
+```
 
-**Summary:**
-
-````markdown
-### Throttle UI-to-JS dispatch in `panGesture.onChange`
-**Target:** `src/components/VSlider/VSlider.tsx:118-124`
-
-**Type:** `blocker` · **Kind:** `bug` · **Severity:** `correctness` · **Affects users:** `yes`
-
-Calling `scheduleOnRN` on every pan tick dispatches up to 120 calls/sec at 120Hz. Throttling to 32ms keeps the thumb at native frame rate while cutting bridge traffic by about 75%.
-
-**Steps to Reproduce**
-
-1. Open a post with a media slider.
-2. Drag the thumb quickly from 0 to 100.
-3. Watch the thumb lag behind the finger by roughly two frames.
-
-**Expected:** The thumb tracks the finger.
-**Actual:** It stutters at high tick rates.
-````
-
-**Why it passes:** unbounded per-frame cost (rule 4), a measured consequence (120 calls/s), and a verified anchor inside the diff. `agreed` + `high` confidence makes it a blocker.
+**Why it passes:** Unbounded per-frame bridge cost, concrete measurement, verified diff anchor, and brief repro steps for a user-visible stutter.
 
 ---
 
-## 2. `question` — edge case with an open decision
+## 2. Deeper correctness / state-flow — sized to the complexity
+
+**Anchor:** `src/sync/outboxWorker.ts:74` (range `74-96`, verified at `abc1234`)
+
+```markdown
+Blocking: `flushOutbox()` marks items as `sent` before awaiting `ackBatch()`, so a network timeout or app backgrounding between those two calls silently drops mutations.
+
+Here is the sequence when the connection drops mid-flush:
+1. `flushOutbox()` reads `pending` rows at line 74 and flips their local status to `sent` at line 79.
+2. `await api.postBatch(items)` throws on timeout at line 84.
+3. The `catch` block at line 91 logs the error and returns, leaving those rows in `sent` — so the next `flushOutbox()` cycle skips them permanently.
+
+Moving the `sent` transition inside the post-`ackBatch` transaction (or resetting `sent` back to `pending` on failure) avoids the silent drop. If `postBatch` is not idempotent yet, we will also want a client-generated `idempotencyKey` per item so retries don't duplicate writes.
+```
+
+**Why it passes:** A subtle state-transition bug across async boundaries cannot be explained clearly in two sentences. Taking the space to trace the exact failure sequence saves the author a round-trip.
+
+---
+
+## 3. Open question — edge case
 
 **Anchor:** `src/range.ts:10` (verified at `abc1234`)
-**Evidence:** `src/range.ts:10` divides by `max - min` without a zero guard.
 
-**Inline:**
+```markdown
+Question: Can `max === min` reach this division while the media duration is still loading? If so, `value / (max - min)` evaluates to `NaN` and propagates into the store. What should the percentage be during that loading window?
+```
 
-````markdown
-**Does a zero-width range reach this division?**
-
-If `max === min` while the media duration is still loading, this divides by zero and pushes `NaN` into the value store. What should the percentage be during that window?
-````
-
-**Summary:**
-
-````markdown
-### Does a zero-width range reach this division?
-**Target:** `src/range.ts:10`
-
-If `max === min` while the media duration is still loading, this divides by zero and pushes `NaN` into the value store. What should the percentage be during that window?
-````
-
-**Why it passes:** a reachable wrong output (rule 1). The user's decision is `open`, so the comment asks rather than prescribing; the answer changes the fix.
+**Why it passes:** Reachable wrong output (`NaN`) with an open product/state question. It asks directly without lecturing.
 
 ---
 
-## 3. `suggestion` — small, mechanical replacement
+## 4. Mechanical suggestion — native GitLab suggestion block
 
 **Anchor:** `src/query/useJobs.ts:42` (verified at `abc1234`)
-**Evidence:** `src/query/useJobs.ts:42` maps an empty page to `[undefined]`.
-
-**Inline:**
 
 ````markdown
-**Guard the empty page before mapping**
-
-An empty page currently maps to `[undefined]`, which the list renders as a blank row. Returning early keeps the cache shape stable.
+Suggestion: Guard the empty page before mapping so it doesn't produce `[undefined]` and render a blank row:
 
 ```suggestion:-0+0
 if (!page.items.length) {
@@ -99,68 +71,21 @@ if (!page.items.length) {
 ```
 ````
 
-**Summary:**
-
-````markdown
-### Guard the empty page before mapping
-**Target:** `src/query/useJobs.ts:42`
-
-An empty page currently maps to `[undefined]`, which the list renders as a blank row. Returning early keeps the cache shape stable.
-
-```suggestion:-0+0
-if (!page.items.length) {
-  return [];
-}
-```
-````
-
-**Why it passes:** a reachable wrong output (rule 1), a 3-line replacement, and `agreed` + `high`. The native suggestion block makes the fix one click instead of a paragraph.
-
----
-
-## 4. `test-gap` — changed behavior without coverage
-
-**Anchor:** `src/components/Toast/Toast.tsx:88` (verified at `abc1234`)
-**Evidence:** `src/components/Toast/Toast.tsx:88` starts a timer; the new cleanup covers only the error variant.
-
-**Inline:**
-
-````markdown
-**Add a test for unmounting during auto-dismiss**
-
-The success variant starts a timer, but the new cleanup is only covered for errors. A test that mounts a success toast, unmounts it, and advances fake timers would catch a leaked timer with about ten lines.
-````
-
-**Summary:**
-
-````markdown
-### Add a test for unmounting during auto-dismiss
-**Target:** `src/components/Toast/Toast.tsx:88`
-
-The success variant starts a timer, but the new cleanup is only covered for errors. A test that mounts a success toast, unmounts it, and advances fake timers would catch a leaked timer with about ten lines.
-````
-
-**Why it passes:** changed behavior is untested in a way that matters (rule 3), and the comment names the missing case and the cheapest useful test instead of asking for "more tests".
+**Why it passes:** Concrete wrong output and a clean, one-click replacement.
 
 ---
 
 ## Rejected anti-example
 
-This is the old comment, kept here so the bar stays concrete. It reads well and says nothing checkable.
+Do not emit comments like this:
 
-````markdown
-### Consolidate LTR direction enforcement across media player containers
-**Target:** `src/containers/post/PostCloudMeeting/PostCloudMeetingFooterFinished.tsx`, `src/containers/audio/AudioItemSliderContainer.tsx`
+```markdown
+Consolidate LTR direction enforcement across media player containers
 
-The footer media controls now enforce `direction: 'ltr'` directly. Let's make sure this pattern is uniformly used instead of legacy `flexDirection` flipping across all player sub-views so media controls stay strictly left-to-right in RTL mode.
-````
+The footer media controls now enforce `direction: 'ltr'` directly in `PostCloudMeetingFooterFinished.tsx` and `AudioItemSliderContainer.tsx`. Let's make sure this pattern is uniformly used instead of legacy `flexDirection` flipping across all player sub-views so media controls stay strictly left-to-right in RTL mode.
+```
 
-**Why it is rejected:**
-
-- **Unbounded audit.** "Across all player sub-views" is a repository-wide survey, not a finding the diff can satisfy.
-- **No single anchor.** Two paths are named, neither with a line, and neither is the line under discussion.
-- **No evidence.** There is no `path:line` fact, no measurement, no failing case.
-- **No consequence.** "Stay strictly left-to-right" is a preference unless a specific control is visibly wrong.
-- **Not `agreed`.** Nobody decided this; it was a thought that arrived mid-review.
-
-It belongs in `dropped[]` as `{claim, reason: "unbounded audit; no anchor; no evidence"}` — or nowhere at all. Do not imitate its shape.
+**Why it is skipped:**
+- **Unbounded audit:** "Across all player sub-views" is a repo-wide survey, not a finding the diff can satisfy.
+- **No single anchor:** Two files are named without a line number or a specific broken control.
+- **No concrete consequence:** It reads like a preference rather than a verified bug.

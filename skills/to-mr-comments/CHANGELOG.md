@@ -7,6 +7,34 @@ Each release is tagged `to-mr-comments-v<version>` and published on the [Release
 
 ---
 
+## [3.1.0] - 2026-12-17
+
+### Changed
+
+- **Two-command CLI (`scripts/gitlab_comments.py`).** Collapsed `target`, `verify`, `preview`, and `post` into `verify` (pure local `git`, auto-detects `--base`, zero network calls) and `post [--dry-run]` (resolves MR metadata via `glab`, enforces the GitLab-only hard stop, verifies `HEAD` and anchors, deduplicates, and posts via stdin).
+- **Zero-chore daily workflow (`SKILL.md`).** Removed the `target` pre-flight, mandatory `preview` turn, and `review-concerns.json` handoff; drafting takes one local `verify` call via stdin and posting takes one `post` call after chat approval.
+
+### Removed
+
+- **`cmd_target`, `cmd_preview`, and dead v2 `tests/fixtures/`.**
+- **Fence fix in `references/examples.md`.** Example 4 now uses a four-backtick outer fence so the inner `suggestion:-0+0` block renders cleanly.
+
+---
+
+## [3.0.0] - 2026-12-17
+
+### Changed
+
+- **Guideline-driven editorial workflow (`SKILL.md`).** Replaced rigid per-type templates, Jira-style metadata banners (`Type · Kind · Severity · Affects users`), and arbitrary word/title/suggestion-line caps with senior-engineer editorial guidelines that size each comment to the complexity of the finding.
+- **Stateless GitLab CLI (`scripts/gitlab_comments.py`).** Replaced `post_comments.py` with a single stateless CLI providing `target`, `verify`, `preview`, and `post` over stdin/file JSON arrays while preserving `HEAD` freshness checks, rename `old_path` detection, `0.9` live-note deduplication, `204 No Content` handling, and `--one` partial retries.
+- **Slimmed `_common.py` and `verify_anchors.py`.** Removed state-file, schema, and `verifiedHash` machinery while keeping deterministic hunk/bounds verification and `file`/`mr` anchor support.
+
+### Removed
+
+- **`scripts/comments.py` and `references/comment-model.md`.** Removed the local JSON state machine (`mr-comments-<project>-<iid>.json`), `events[]` audit log, `dropped[]` CLI recording, `pending → approved → posted` state transitions, and hard editorial validators (`60`-char title cap, `120`/`250`-word body cap, `5`-line suggestion cap, `looks_like_evidence()`, `budget.max = 10`, and the `decision × type × confidence` matrix).
+
+---
+
 ## [2.3.0] - 2026-11-17
 
 ### Added

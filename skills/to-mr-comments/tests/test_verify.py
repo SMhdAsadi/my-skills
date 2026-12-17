@@ -187,7 +187,6 @@ class RealDiffTests(unittest.TestCase):
             {"kind": "file", "path": "gone.txt"},
             {"gone.txt": []},
             self.root,
-            self.head,
         )
         self.assertEqual(status, "ok")
         self.assertEqual(detail, "gone.txt")
@@ -213,74 +212,56 @@ class AnchorVerificationTests(unittest.TestCase):
     def test_range_start_and_end_boundaries(self):
         for line in (5, 8):
             status, _ = va.verify_anchor(
-                self.anchor(line=line), self.ranges, self.root, self.head
+                self.anchor(line=line), self.ranges, self.root
             )
             self.assertEqual(status, "ok", line)
 
     def test_line_just_outside_range(self):
         for line in (4, 9):
             status, _ = va.verify_anchor(
-                self.anchor(line=line), self.ranges, self.root, self.head
+                self.anchor(line=line), self.ranges, self.root
             )
             self.assertEqual(status, "out-of-diff", line)
 
     def test_end_line_is_display_only(self):
-        anchor = self.anchor(line=5, endLine=8)
-        status, _ = va.verify_anchor(anchor, self.ranges, self.root, self.head)
+        anchor = self.anchor(line=5, end_line=8)
+        status, _ = va.verify_anchor(anchor, self.ranges, self.root)
         self.assertEqual(status, "ok")
 
     def test_end_line_past_file_length_is_missing(self):
-        anchor = self.anchor(line=5, endLine=40)
-        status, detail = va.verify_anchor(anchor, self.ranges, self.root, self.head)
+        anchor = self.anchor(line=5, end_line=40)
+        status, detail = va.verify_anchor(anchor, self.ranges, self.root)
         self.assertEqual(status, "missing")
         self.assertIn("outside the file", detail)
 
     def test_end_line_past_the_hunk_is_out_of_diff(self):
-        anchor = self.anchor(line=5, endLine=9)
-        status, _ = va.verify_anchor(anchor, self.ranges, self.root, self.head)
+        anchor = self.anchor(line=5, end_line=9)
+        status, _ = va.verify_anchor(anchor, self.ranges, self.root)
         self.assertEqual(status, "out-of-diff")
 
     def test_span_across_two_hunks_is_out_of_diff(self):
-        anchor = self.anchor(line=5, endLine=11)
+        anchor = self.anchor(line=5, end_line=11)
         status, _ = va.verify_anchor(
-            anchor, {"a.py": [(5, 6), (10, 12)]}, self.root, self.head
+            anchor, {"a.py": [(5, 6), (10, 12)]}, self.root
         )
         self.assertEqual(status, "out-of-diff")
 
     def test_inline_line_past_file_length_is_missing(self):
         anchor = self.anchor(line=21)
-        status, detail = va.verify_anchor(anchor, {"a.py": [(21, 25)]}, self.root, self.head)
+        status, detail = va.verify_anchor(anchor, {"a.py": [(21, 25)]}, self.root)
         self.assertEqual(status, "missing")
         self.assertIn("outside the file", detail)
 
     def test_file_anchor_outside_diff_is_out_of_diff(self):
         (self.root / "b.py").write_text("x\n", encoding="utf-8")
         status, _ = va.verify_anchor(
-            {"kind": "file", "path": "b.py"}, {"a.py": [(1, 3)]}, self.root, self.head
+            {"kind": "file", "path": "b.py"}, {"a.py": [(1, 3)]}, self.root
         )
         self.assertEqual(status, "out-of-diff")
 
-    def test_head_moved_short_circuits_content_checks(self):
-        anchor = self.anchor(path="does-not-exist.py", line=999)
-        status, detail = va.verify_anchor(
-            anchor, self.ranges, self.root, self.head, state_head="b" * 40
-        )
-        self.assertEqual(status, "head-moved")
-        self.assertIn("state is at", detail)
-
-    def test_hash_mismatch_is_moved(self):
-        anchor = self.anchor(verifiedHash="sha256:deadbeef")
-        status, _ = va.verify_anchor(anchor, self.ranges, self.root, self.head)
-        self.assertEqual(status, "moved")
-
-    def test_matching_hash_is_ok(self):
-        anchor = self.anchor(verifiedHash=va.range_hash("a.py", 5, 5, self.root))
-        status, _ = va.verify_anchor(anchor, self.ranges, self.root, self.head)
-        self.assertEqual(status, "ok")
-
     def test_missing_file(self):
         anchor = self.anchor(path="nope.py", line=5)
-        status, _ = va.verify_anchor(anchor, {"nope.py": [(1, 9)]}, self.root, self.head)
+        status, _ = va.verify_anchor(anchor, {"nope.py": [(1, 9)]}, self.root)
         self.assertEqual(status, "missing")
 
     def test_file_outside_diff(self):
@@ -289,41 +270,25 @@ class AnchorVerificationTests(unittest.TestCase):
             self.anchor(path="b.py", line=1),
             {"a.py": [(1, 3)]},
             self.root,
-            self.head,
         )
         self.assertEqual(status, "out-of-diff")
 
     def test_deleted_file_inline_is_out_of_diff(self):
         (self.root / "gone.py").write_text("x\n", encoding="utf-8")
         anchor = {"kind": "inline", "path": "gone.py", "line": 1}
-        status, _ = va.verify_anchor(anchor, {"gone.py": []}, self.root, self.head)
+        status, _ = va.verify_anchor(anchor, {"gone.py": []}, self.root)
         self.assertEqual(status, "out-of-diff")
 
     def test_file_anchor_on_binary_is_ok(self):
         (self.root / "logo.png").write_bytes(b"\x89PNG")
         status, _ = va.verify_anchor(
-            {"kind": "file", "path": "logo.png"}, {"logo.png": []}, self.root, self.head
+            {"kind": "file", "path": "logo.png"}, {"logo.png": []}, self.root
         )
         self.assertEqual(status, "ok")
 
     def test_mr_anchor_is_always_ok(self):
-        status, _ = va.verify_anchor({"kind": "mr"}, {}, self.root, self.head)
+        status, _ = va.verify_anchor({"kind": "mr"}, {}, self.root)
         self.assertEqual(status, "ok")
-
-    def test_mr_anchor_still_respects_head_moved(self):
-        status, _ = va.verify_anchor(
-            {"kind": "mr"}, {}, self.root, self.head, state_head="b" * 40
-        )
-        self.assertEqual(status, "head-moved")
-
-    def test_range_hash_changes_with_text(self):
-        before = va.range_hash("a.py", 5, 5, self.root)
-        text = (self.root / "a.py").read_text(encoding="utf-8").replace(
-            "line5", "line5-changed"
-        )
-        (self.root / "a.py").write_text(text, encoding="utf-8")
-        after = va.range_hash("a.py", 5, 5, self.root)
-        self.assertNotEqual(before, after)
 
 
 if __name__ == "__main__":

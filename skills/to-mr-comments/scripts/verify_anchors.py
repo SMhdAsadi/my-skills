@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
-"""Parse a branch diff and verify comment anchors against HEAD.
-
-The only authority on whether a line can carry an inline GitLab note is the
-MR diff. This module keeps that check deterministic and separate from the
-state CLI so it can be unit tested without a network or a GitLab instance.
-"""
+"""Parse a branch diff and verify comment anchors against HEAD."""
 
 from __future__ import annotations
 
-import hashlib
 import re
 from pathlib import Path
 
 from _common import ScriptError, repo_root, run
 
-_HUNK_RE = re.compile(r"^@@ -(?P<old_start>\d+)(?:,(?P<old_count>\d+))? "
-                      r"\+(?P<new_start>\d+)(?:,(?P<new_count>\d+))? @@")
+_HUNK_RE = re.compile(
+    r"^@@ -(?P<old_start>\d+)(?:,(?P<old_count>\d+))? "
+    r"\+(?P<new_start>\d+)(?:,(?P<new_count>\d+))? @@"
+)
 _BINARY_RE = re.compile(r"^Binary files (?P<old>.+) and (?P<new>.+) differ$")
 
 
@@ -39,8 +35,7 @@ def parse_changes(
     the new-file ranges a note may target, and `renames` maps a destination
     path to its pre-rename (or pre-copy) source path. A key with an empty
     range list means "changed, but no anchorable new lines" — a deleted file,
-    a binary file, or a pure mode change. That distinction matters: `file`
-    anchors are allowed there, `inline` anchors are not.
+    a binary file, or a pure mode change (`file` anchors allowed, `inline` not).
     """
     ranges: dict[str, list[tuple[int, int]]] = {}
     renames: dict[str, str] = {}
@@ -159,39 +154,17 @@ def line_text(path: str, line: int, root: Path | None = None) -> str:
     return lines[line - 1]
 
 
-def range_hash(
-    path: str, start: int, end: int | None = None, root: Path | None = None
-) -> str:
-    """sha256 of the exact line range at HEAD, prefixed for readability."""
-    start = int(start)
-    end = int(end) if end is not None else start
-    if end < start:
-        raise ScriptError(f"Invalid anchor range {path}:{start}-{end}.")
-    lines = _read_lines(path, root)
-    chunk = "\n".join(lines[start - 1:end])
-    return "sha256:" + hashlib.sha256(chunk.encode("utf-8")).hexdigest()
-
-
 def verify_anchor(
     anchor: dict,
     ranges: dict[str, list[tuple[int, int]]],
     root: Path,
-    head_sha: str | None = None,
-    state_head: str | None = None,
 ) -> tuple[str, str]:
-    """Return `(status, detail)` for one anchor.
-
-    status ∈ ok | moved | out-of-diff | missing | head-moved.
-    `head-moved` short-circuits every content check: if the state was written
-    against a different HEAD, the anchor has to be re-read, not guessed at.
+    """Return `(status, detail)` for one anchor (`ok` | `out-of-diff` | `missing`).
 
     A `file` anchor only needs its path in the diff's changed-file set, so it
     works for a deleted file, a binary file, or a pure rename. Only `inline`
-    anchors read the file at HEAD, because only they anchor a line of it.
+    anchors read the file at HEAD.
     """
-    if state_head is not None and head_sha is not None and state_head != head_sha:
-        return "head-moved", f"state is at {state_head[:7]}, HEAD is {head_sha[:7]}"
-
     kind = anchor.get("kind") or "inline"
     if kind == "mr":
         return "ok", "MR-level"
@@ -211,11 +184,13 @@ def verify_anchor(
         return "missing", f"{path} does not exist at HEAD"
 
     line = anchor.get("line")
-    if not isinstance(line, int):
+    if not isinstance(line, int) or isinstance(line, bool):
         return "missing", f"{path} has no line"
 
-    end = anchor.get("endLine") or line
-    if not isinstance(end, int):
+    end = anchor.get("end_line") if anchor.get("end_line") is not None else anchor.get("endLine")
+    if end is None:
+        end = line
+    if not isinstance(end, int) or isinstance(end, bool):
         return "missing", f"{path} has an invalid end line"
 
     lines = _read_lines(path, root)
@@ -226,14 +201,5 @@ def verify_anchor(
 
     if not any(start <= line and end <= hunk_end for start, hunk_end in ranges[path]):
         return "out-of-diff", f"{path}:{line}-{end} is outside the diff hunks"
-
-    verified_hash = anchor.get("verifiedHash")
-    if verified_hash:
-        try:
-            current = range_hash(path, line, end, root)
-        except ScriptError as error:
-            return "missing", str(error)
-        if current != verified_hash:
-            return "moved", f"{path}:{line}-{end} changed since verification"
 
     return "ok", f"{path}:{line}"

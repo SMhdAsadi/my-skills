@@ -61,44 +61,15 @@ def build_repo(root: Path) -> tuple[str, str]:
 
 
 class RepoCase:
-    """Mixin for tests that need a throwaway repo, a state dir, and a cwd."""
+    """Mixin for tests that need a throwaway repo and cwd management."""
 
     def prepare_repo(self, tmp: Path):
         self.root = tmp / "repo"
         self.base, self.head = build_repo(self.root)
-        self.state_dir = self.root / ".state"
         self.files = tmp / "files"
         self.files.mkdir()
         self._old_cwd = Path.cwd()
-        self._old_dir = os.environ.get("MR_COMMENTS_DIR")
-        os.environ["MR_COMMENTS_DIR"] = str(self.state_dir)
         os.chdir(self.root)
 
     def cleanup_repo(self):
         os.chdir(self._old_cwd)
-        if self._old_dir is None:
-            os.environ.pop("MR_COMMENTS_DIR", None)
-        else:
-            os.environ["MR_COMMENTS_DIR"] = self._old_dir
-
-    def init_state(self, iid: int = 7, host: str = "gitlab.example.com") -> Path:
-        if str(SCRIPTS) not in sys.path:
-            sys.path.insert(0, str(SCRIPTS))
-        import comments  # noqa: WPS433
-
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            comments.main(
-                [
-                    "init",
-                    "--project",
-                    "team/api",
-                    "--iid",
-                    str(iid),
-                    "--base",
-                    self.base,
-                    "--host",
-                    host,
-                    "--offline",
-                ]
-            )
-        return self.state_dir / f"mr-comments-team-api-{iid}.json"

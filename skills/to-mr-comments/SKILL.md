@@ -5,7 +5,7 @@ license: MIT
 compatibility: "git >= 2.0; glab >= 1.40 (only for posting)"
 metadata:
   author: SMhd
-  version: "3.1.0"
+  version: "3.2.0"
   tags: [git, gitlab, code-review, merge-requests, developer-tools]
 ---
 
@@ -76,7 +76,7 @@ EOF
 
 - **Size to the problem, not a word count.** A mechanical fix can be two lines; a race condition, architectural trade-off, or subtle bug should include enough context (call path, failure mode, or repro) that the author does not have to guess.
 - **Sound like a senior teammate, not a form or linter.** No multi-field metadata banners. Lead with the issue or question, weave in concrete code or measurements naturally, and state the consequence or ask what is intended.
-- **Lightweight intent prefixes (optional).** Use `Blocking:`, `Question:`, `Suggestion:`, or `Nit:` only when it helps scan urgency.
+- **Tags as cues (optional, at the top of the comment).** Treat these as free-form tags, not fields or a classification to fill in: `blocker`, `question`, `suggestion`, `follow-up`, `test-gap`, `bug`, `spec-mismatch`, `refactor`. Put any that fit at the start of the comment — combine freely (e.g. `blocker · bug:`, `question · spec-mismatch:`), omit the rest, and add none when no tag helps. They are glanceable cues so a reviewer scanning the comments can triage quickly, not a taxonomy to maintain.
 - **One concern per thread.** Split unrelated issues.
 - **Suggestions & repro steps:** Use GitLab ` ```suggestion:-0+0 ` blocks when clearer than prose; include brief numbered repro steps + `Expected:` / `Actual:` for non-obvious or user-visible bugs.
 - **Confidence → tone:** High confidence → direct recommendation; open/uncertain → genuine question without an embedded lecture; low confidence → do not comment.

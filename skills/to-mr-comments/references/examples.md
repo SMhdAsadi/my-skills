@@ -9,7 +9,7 @@ Four comments that earn their place in a review, plus one anti-example that shou
 **Anchor:** `src/components/VSlider/VSlider.tsx:118` (range `118-124`, verified at `abc1234`)
 
 ```markdown
-Blocking: `panGesture.onChange` dispatches `scheduleOnRN` on every pan tick, which fires up to ~120 calls/s at 120Hz and stalls the JS bridge during fast drags.
+blocker · bug: `panGesture.onChange` dispatches `scheduleOnRN` on every pan tick, which fires up to ~120 calls/s at 120Hz and stalls the JS bridge during fast drags.
 
 Throttling the JS callback to ~32ms (or keeping intermediate updates on the UI thread until `onEnd`) keeps the thumb at native frame rate while cutting bridge traffic by ~75%.
 
@@ -31,7 +31,7 @@ Throttling the JS callback to ~32ms (or keeping intermediate updates on the UI t
 **Anchor:** `src/sync/outboxWorker.ts:74` (range `74-96`, verified at `abc1234`)
 
 ```markdown
-Blocking: `flushOutbox()` marks items as `sent` before awaiting `ackBatch()`, so a network timeout or app backgrounding between those two calls silently drops mutations.
+blocker · bug: `flushOutbox()` marks items as `sent` before awaiting `ackBatch()`, so a network timeout or app backgrounding between those two calls silently drops mutations.
 
 Here is the sequence when the connection drops mid-flush:
 1. `flushOutbox()` reads `pending` rows at line 74 and flips their local status to `sent` at line 79.
@@ -50,7 +50,7 @@ Moving the `sent` transition inside the post-`ackBatch` transaction (or resettin
 **Anchor:** `src/range.ts:10` (verified at `abc1234`)
 
 ```markdown
-Question: Can `max === min` reach this division while the media duration is still loading? If so, `value / (max - min)` evaluates to `NaN` and propagates into the store. What should the percentage be during that loading window?
+question: Can `max === min` reach this division while the media duration is still loading? If so, `value / (max - min)` evaluates to `NaN` and propagates into the store. What should the percentage be during that loading window?
 ```
 
 **Why it passes:** Reachable wrong output (`NaN`) with an open product/state question. It asks directly without lecturing.
@@ -62,7 +62,7 @@ Question: Can `max === min` reach this division while the media duration is stil
 **Anchor:** `src/query/useJobs.ts:42` (verified at `abc1234`)
 
 ````markdown
-Suggestion: Guard the empty page before mapping so it doesn't produce `[undefined]` and render a blank row:
+suggestion: Guard the empty page before mapping so it doesn't produce `[undefined]` and render a blank row:
 
 ```suggestion:-0+0
 if (!page.items.length) {

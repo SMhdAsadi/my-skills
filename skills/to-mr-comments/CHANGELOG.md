@@ -7,6 +7,14 @@ Each release is tagged `to-mr-comments-v<version>` and published on the [Release
 
 ---
 
+## [3.2.0] - 2026-12-22
+
+### Added
+
+- **Tags as cues.** `blocker`, `question`, `suggestion`, `follow-up`, `test-gap`, `bug`, `spec-mismatch`, and `refactor` are free-form tags that may be put at the top of a comment whenever they fit, combining freely and omitting the rest. They help a reviewer scanning comments triage quickly; they are not fields, a classification matrix, or a taxonomy to maintain.
+
+---
+
 ## [3.1.0] - 2026-12-17
 
 ### Changed

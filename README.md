@@ -17,7 +17,7 @@ That installs every skill and wires them into whichever agents you already have.
 
 ```bash
 npx skills add SMhdAsadi/my-skills --global              # available in every project
-npx skills add SMhdAsadi/my-skills -s mr-comment-triage  # just one skill
+npx skills add SMhdAsadi/my-skills -s triage-review-comments  # just one skill
 ```
 
 Prefer to manage files yourself? Each folder under `skills/` is self-contained — copy it into your agent's skills directory and you're done.
@@ -32,11 +32,17 @@ You're staring at a branch with fourteen changed files and no obvious place to s
 
 > *"Walk me through the changes on this branch."*
 
-### [MR comment triage](skills/mr-comment-triage/)
+### [Review diff](skills/review-diff/)
 
-Nine review comments, and at least two of them contradict each other. This fetches every open thread on a GitLab MR — self-hosted GitLab included — checks each claim against the real code, and sorts them: accept this, push back on that, this one needs a decision you haven't made yet. You see the whole plan at once and approve it in one batch. Nothing is edited, committed, or replied to before that; replies are previewed as one batch and stay drafts until you explicitly post them.
+A skeptical, evidence-backed Decision Brief for reviewing a branch, diff, or PR/MR without walking through every file. It infers the repo's real stack and dependency versions, checks whether the change solves the right problem, surfaces only verified bugs and runtime risks (`file:line`), points out the 0–3 hard-to-reverse seams worth reading yourself, and waits for your decisions before drafting comments.
 
-> *"Triage the review comments on this MR."*
+> *"/review-diff main"*
+
+### [Triage review comments](skills/triage-review-comments/)
+
+A skeptical Triage Brief for addressing unresolved PR/MR review comments without blindly obeying every suggestion. It audits each comment against the real codebase, callers, and installed dependencies, assigns a verdict (`Fix`, `Fix differently`, `Push back`, `Clarify`, `Defer to follow-up`), flags scope creep and hard-to-reverse seams, drafts evidence-backed pushback, and waits for your approval before touching code or replying.
+
+> *"/triage-review-comments main"*
 
 ### [To MR comments](skills/to-mr-comments/)
 
